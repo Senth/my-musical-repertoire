@@ -35,7 +35,7 @@ jobs:
             ${{ runner.os }}-node-
 
       - name: Yarn install
-        uses: borales/actions-yarn@3766bb1335b98fb13c60eaf358fe20811b730a88 # v5
+        uses: borales/actions-yarn@4766b9233ed7c83dde7b757978326f561ff7ec3c # v6
         with:
           cmd: install
 
@@ -45,7 +45,7 @@ jobs:
           echo "EXPO_PUBLIC_BUILD=\"$(date -u +%Y-%m-%d) · $(git rev-parse --short HEAD)\"" >> .env.local
 
       - name: Build web
-        uses: borales/actions-yarn@3766bb1335b98fb13c60eaf358fe20811b730a88 # v5
+        uses: borales/actions-yarn@4766b9233ed7c83dde7b757978326f561ff7ec3c # v6
         with:
           cmd: build:web
 
