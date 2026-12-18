@@ -42,12 +42,12 @@ jobs:
           key: ${{ runner.os }}-firebase-emulators
 
       - name: Yarn install
-        uses: borales/actions-yarn@3766bb1335b98fb13c60eaf358fe20811b730a88 # v5
+        uses: borales/actions-yarn@4766b9233ed7c83dde7b757978326f561ff7ec3c # v6
         with:
           cmd: install
 
       - name: Lint
-        uses: borales/actions-yarn@3766bb1335b98fb13c60eaf358fe20811b730a88 # v5
+        uses: borales/actions-yarn@4766b9233ed7c83dde7b757978326f561ff7ec3c # v6
         with:
           cmd: lint
 
@@ -58,12 +58,12 @@ jobs:
         run: yarn invariants --base origin/${{ github.base_ref || github.event.repository.default_branch }}
 
       - name: Typecheck
-        uses: borales/actions-yarn@3766bb1335b98fb13c60eaf358fe20811b730a88 # v5
+        uses: borales/actions-yarn@4766b9233ed7c83dde7b757978326f561ff7ec3c # v6
         with:
           cmd: typecheck
 
       - name: Test
-        uses: borales/actions-yarn@3766bb1335b98fb13c60eaf358fe20811b730a88 # v5
+        uses: borales/actions-yarn@4766b9233ed7c83dde7b757978326f561ff7ec3c # v6
         with:
           cmd: test --watchAll=false
 
@@ -71,7 +71,7 @@ jobs:
         run: echo "${{ secrets.ENV }}" > .env.local
 
       - name: Build web
-        uses: borales/actions-yarn@3766bb1335b98fb13c60eaf358fe20811b730a88 # v5
+        uses: borales/actions-yarn@4766b9233ed7c83dde7b757978326f561ff7ec3c # v6
         with:
           cmd: build:web
 
