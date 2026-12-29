@@ -3,7 +3,6 @@
 	"extends": ["config:recommended"],
 	"timezone": "Europe/Stockholm",
 	"schedule": ["after 3pm on friday"],
-	"dependencyDashboard": true,
 	"minimumReleaseAge": "3 days",
 	"labels": ["dependencies"],
 	"packageRules": [
@@ -14,9 +13,50 @@
 			"automergeType": "pr"
 		},
 		{
-			"matchPackageNames": ["/^expo/", "/^@expo\\//"],
+			"matchPackageNames": ["/^expo/", "/^@expo\\//", "jest-expo"],
 			"matchUpdateTypes": ["major"],
 			"groupName": "Expo major updates"
+		},
+		{
+			"description": "Look up patches separately, or the disabled minor below would hide them.",
+			"matchPackageNames": [
+				"react",
+				"react-dom",
+				"react-native",
+				"/^@react-native\\//",
+				"react-native-web",
+				"react-native-gesture-handler",
+				"react-native-reanimated",
+				"react-native-worklets",
+				"react-native-safe-area-context",
+				"react-native-screens",
+				"react-native-svg",
+				"@types/react",
+				"@types/react-dom",
+				"test-renderer"
+			],
+			"separateMinorPatch": true
+		},
+		{
+			"description": "Expo pins these per SDK. They move with the Expo major update, through `npx expo install --fix`. Patch updates still come through.",
+			"matchPackageNames": [
+				"react",
+				"react-dom",
+				"react-native",
+				"/^@react-native\\//",
+				"react-native-web",
+				"react-native-gesture-handler",
+				"react-native-reanimated",
+				"react-native-worklets",
+				"react-native-safe-area-context",
+				"react-native-screens",
+				"react-native-svg",
+				"@types/react",
+				"@types/react-dom",
+				"test-renderer"
+			],
+			"matchUpdateTypes": ["minor", "major"],
+			"enabled": false
 		},
 		{
 			"matchManagers": ["github-actions"],
