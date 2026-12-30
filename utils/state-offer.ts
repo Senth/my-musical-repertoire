@@ -38,8 +38,7 @@ export interface StateOffer {
 }
 
 export type StateOfferStatus =
-	| { kind: "criterion"; criterion: AdvanceCriterion }
-	| { kind: "suppressed" };
+	{ kind: "criterion"; criterion: AdvanceCriterion } | { kind: "suppressed" };
 
 export interface StateOfferDecision {
 	offer: StateOffer | null;

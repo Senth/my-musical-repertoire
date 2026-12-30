@@ -1,8 +1,5 @@
 export type PracticeTrigger =
-	| "full-piece"
-	| "section-panel"
-	| "direct"
-	| "session-coach";
+	"full-piece" | "section-panel" | "direct" | "session-coach";
 
 export enum PracticeMistakes {
 	none,

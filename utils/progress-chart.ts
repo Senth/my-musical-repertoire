@@ -9,10 +9,7 @@ export const CHART_LOG_CAP = 500;
 
 export type AccuracyLevel = "clean" | "slips" | "shaky";
 export type ChartKind =
-	| "section"
-	| "technique"
-	| "run-through"
-	| "sight-reading";
+	"section" | "technique" | "run-through" | "sight-reading";
 export type ChartRange = "1m" | "3m" | "1y" | "all";
 export interface ChartLog extends NormalizedLastLog {
 	keptGoing?: 1 | 2 | 3 | 4 | 5 | null;
