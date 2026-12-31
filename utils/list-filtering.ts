@@ -38,9 +38,13 @@ export interface TechniqueFilters {
 	types: TechniqueType[];
 }
 
+export const UNSHELVED_PIECE_STATES = PIECE_STATES.filter(
+	(s) => s !== "shelved",
+);
+
 /** Shelved pieces are noise in the working list, so they start hidden. */
 export const DEFAULT_PIECE_FILTERS: PieceFilters = {
-	states: PIECE_STATES.filter((s) => s !== "shelved"),
+	states: UNSHELVED_PIECE_STATES,
 	composers: [],
 	collections: [],
 	difficulties: [],
