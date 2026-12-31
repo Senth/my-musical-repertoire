@@ -4,9 +4,11 @@ import "@/i18n";
 import OverviewScreen from "@/app/(app)/(tabs)/overview";
 import TechniquesScreen from "@/app/(app)/(tabs)/technique";
 import SightReadingHistoryScreen from "@/app/(app)/sight-reading/history";
+import type { Piece } from "@/models/piece";
 import type { TechniqueItem } from "@/models/technique";
 import { darkTheme, lightTheme } from "@/theme";
 import type { TechniqueFilters } from "@/utils/list-filtering";
+import { makePiece } from "@/utils/test-factories";
 
 const mockPush = jest.fn();
 const mockProgress = jest.fn((_scope: unknown, _range: unknown) => ({
@@ -25,6 +27,13 @@ let mockTechniques: TechniqueItem[] = [];
 let mockFilters: TechniqueFilters | undefined;
 let mockLoading = false;
 let mockSectionsLoading = false;
+let mockPieces: Piece[] = [];
+let mockPiecesLoading = false;
+let mockAnyPiece: boolean | undefined = false;
+let mockHasPracticedPiece: boolean | undefined = false;
+const mockHasAnyPiece = jest.fn((enabled: boolean) =>
+	enabled ? mockAnyPiece : undefined,
+);
 let mockHasAny: boolean | undefined = true;
 let mockHasPracticedTechnique: boolean | undefined = false;
 let mockInstallPromptAvailable = false;
@@ -59,7 +68,10 @@ jest.mock("@/hooks/use-techniques", () => ({
 	useDeleteTechnique: () => ({ deleteTechnique: jest.fn() }),
 }));
 jest.mock("@/hooks/use-pieces", () => ({
-	usePieces: () => ({ pieces: [], loading: false }),
+	PRACTICED_PIECE_STATES: [],
+	usePiecesByState: () => ({ pieces: mockPieces, loading: mockPiecesLoading }),
+	useHasAnyPiece: (enabled: boolean) => mockHasAnyPiece(enabled),
+	useHasPracticedPiece: () => mockHasPracticedPiece,
 }));
 jest.mock("@/hooks/use-sections", () => ({
 	useAllSections: () => ({ sections: [], loading: mockSectionsLoading }),
@@ -121,6 +133,10 @@ beforeEach(() => {
 	mockFilters = undefined;
 	mockLoading = false;
 	mockSectionsLoading = false;
+	mockPieces = [];
+	mockPiecesLoading = false;
+	mockAnyPiece = false;
+	mockHasPracticedPiece = false;
 	mockHasAny = true;
 	mockHasPracticedTechnique = false;
 	mockInstallPromptAvailable = false;
@@ -278,18 +294,72 @@ it("keeps Overview content while a new piece loads its sections", async () => {
 	expect(screen.getByText("See all techniques")).toBeTruthy();
 });
 
-it("preserves install eligibility when only a retired technique was practiced", async () => {
-	mockTechniques = [];
-	mockHasPracticedTechnique = true;
-	mockInstallPromptAvailable = true;
-	mockInstallDismissed = false;
+it("waits for the library check, then links to an On hold library without the add-a-piece text", async () => {
+	const addPiece = "Start by adding a piece to your repertoire.";
+	mockPiecesLoading = true;
+	mockAnyPiece = undefined;
+	const view = () => (
+		<PaperProvider theme={lightTheme}>
+			<OverviewScreen />
+		</PaperProvider>
+	);
+	const screen = await render(view());
+	expect(mockHasAnyPiece).toHaveBeenLastCalledWith(false);
+	expect(screen.queryByText("See all techniques")).toBeNull();
+
+	mockPiecesLoading = false;
+	await screen.rerender(view());
+	expect(mockHasAnyPiece).toHaveBeenLastCalledWith(true);
+	expect(screen.queryByText("See all techniques")).toBeNull();
+	expect(screen.queryByText(addPiece)).toBeNull();
+
+	mockAnyPiece = true;
+	await screen.rerender(view());
+	expect(screen.getByText("See all pieces")).toBeTruthy();
+	expect(screen.queryByText(addPiece)).toBeNull();
+
+	mockAnyPiece = false;
+	await screen.rerender(view());
+	expect(screen.getByText(addPiece)).toBeTruthy();
+	expect(screen.queryByText("See all pieces")).toBeNull();
+
+	mockPieces = [makePiece({ id: "piece", title: "Invention" })];
+	await screen.rerender(view());
+	expect(mockHasAnyPiece).toHaveBeenLastCalledWith(false);
+	expect(screen.getByText("See all pieces")).toBeTruthy();
+	expect(screen.queryByText(addPiece)).toBeNull();
+});
+
+it("waits for the practiced-piece check", async () => {
+	mockHasPracticedPiece = undefined;
 	const screen = await render(
 		<PaperProvider theme={lightTheme}>
 			<OverviewScreen />
 		</PaperProvider>,
 	);
-
-	await waitFor(() =>
-		expect(screen.getByText("Install Repertoire")).toBeTruthy(),
-	);
+	expect(screen.queryByText("See all techniques")).toBeNull();
 });
+
+it.each([
+	["an On hold or Shelved piece", true, false],
+	["a retired technique", false, true],
+])(
+	"preserves install eligibility when only %s was practiced",
+	async (_, piece, technique) => {
+		mockTechniques = [];
+		mockAnyPiece = piece;
+		mockHasPracticedPiece = piece;
+		mockHasPracticedTechnique = technique;
+		mockInstallPromptAvailable = true;
+		mockInstallDismissed = false;
+		const screen = await render(
+			<PaperProvider theme={lightTheme}>
+				<OverviewScreen />
+			</PaperProvider>,
+		);
+
+		await waitFor(() =>
+			expect(screen.getByText("Install Repertoire")).toBeTruthy(),
+		);
+	},
+);

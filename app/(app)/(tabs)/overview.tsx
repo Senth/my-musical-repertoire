@@ -36,7 +36,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFabStyleTabs } from "@/hooks/use-fab-style";
 import { useFabVisible } from "@/hooks/use-fab-visible";
 import { useInstallPrompt } from "@/hooks/use-install-prompt";
-import { usePieces } from "@/hooks/use-pieces";
+import {
+	PRACTICED_PIECE_STATES,
+	useHasAnyPiece,
+	useHasPracticedPiece,
+	usePiecesByState,
+} from "@/hooks/use-pieces";
 import { useAllSections } from "@/hooks/use-sections";
 import {
 	useSessionPresetActions,
@@ -88,7 +93,13 @@ export default function OverviewScreen() {
 	const theme = useTheme();
 	const router = useRouter();
 	const { user } = useAuth();
-	const { pieces, loading: piecesLoading } = usePieces();
+	const { pieces, loading: piecesLoading } = usePiecesByState(
+		PRACTICED_PIECE_STATES,
+	);
+	const noPracticedPieces = !piecesLoading && pieces.length === 0;
+	const hasAnyPiece = useHasAnyPiece(noPracticedPieces);
+	const onlyDormantPieces = noPracticedPieces && hasAnyPiece === true;
+	const hasPracticedPiece = useHasPracticedPiece();
 	const { techniques, loading: techniquesLoading } = useTechniquesByState(
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
 	);
@@ -168,9 +179,7 @@ export default function OverviewScreen() {
 		hasActiveSession: activeSession !== null,
 		// Completed sessions are not recorded anywhere, so "has got value out of
 		// the app" is read off the repertoire's own practice timestamps.
-		hasPracticed:
-			pieces.some((p) => p.lastPracticed != null) ||
-			hasPracticedTechnique === true,
+		hasPracticed: hasPracticedPiece === true || hasPracticedTechnique === true,
 		dismissed: installDismissed,
 	});
 
@@ -178,6 +187,8 @@ export default function OverviewScreen() {
 		piecesLoading ||
 		techniquesLoading ||
 		(sectionsLoading && !sectionsShown) ||
+		(noPracticedPieces && hasAnyPiece === undefined) ||
+		hasPracticedPiece === undefined ||
 		hasPracticedTechnique === undefined
 	) {
 		return <LoadingScreen />;
@@ -211,7 +222,7 @@ export default function OverviewScreen() {
 
 				<Text variant="titleMedium">{t("screen.overview.practiceToday")}</Text>
 
-				{pieceSuggestions.emptyStateKey && (
+				{pieceSuggestions.emptyStateKey && !onlyDormantPieces && (
 					<Text
 						variant="bodyLarge"
 						style={{
@@ -359,7 +370,7 @@ export default function OverviewScreen() {
 					);
 				})}
 
-				{pieces.length > 0 && (
+				{(pieces.length > 0 || onlyDormantPieces) && (
 					<Button
 						mode="text"
 						onPress={() => router.push("/(app)/(tabs)/piece")}

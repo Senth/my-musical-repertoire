@@ -3,7 +3,7 @@ import { Animated } from "react-native";
 import { PaperProvider } from "react-native-paper";
 import "@/i18n";
 import ProgressScreen from "@/app/(app)/(tabs)/progress";
-import type { Piece } from "@/models/piece";
+import type { Piece, PieceState } from "@/models/piece";
 import type { Section } from "@/models/section";
 import type { TechniqueItem } from "@/models/technique";
 import { lightTheme } from "@/theme";
@@ -35,7 +35,11 @@ jest.mock("@/hooks/use-progress-moved", () => ({
 
 jest.mock("expo-router", () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock("@/hooks/use-pieces", () => ({
-	usePieces: () => ({ pieces: mockPieces, loading: mockLoading }),
+	...jest.requireActual("@/hooks/use-pieces"),
+	usePiecesByState: (states: readonly PieceState[]) => ({
+		pieces: mockPieces.filter((piece) => states.includes(piece.state)),
+		loading: mockLoading,
+	}),
 }));
 jest.mock("@/hooks/use-sections", () => ({
 	useAllSections: () => ({

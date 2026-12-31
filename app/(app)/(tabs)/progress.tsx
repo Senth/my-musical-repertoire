@@ -7,7 +7,7 @@ import { ProgressRow } from "@/components/progress/ProgressRow";
 import { RangeChips } from "@/components/progress/RangeChips";
 import { LoadingScreen, MessageScreen } from "@/components/ui/CenteredScreen";
 import { ScreenContent } from "@/components/ui/ScreenContent";
-import { usePieces } from "@/hooks/use-pieces";
+import { PRACTICED_PIECE_STATES, usePiecesByState } from "@/hooks/use-pieces";
 import { useProgressMoved } from "@/hooks/use-progress-moved";
 import { useAllSections } from "@/hooks/use-sections";
 import {
@@ -25,7 +25,9 @@ export default function ProgressScreen() {
 	const { t } = useTranslation();
 	const theme = useAppTheme();
 	const router = useRouter();
-	const { pieces, loading: piecesLoading } = usePieces();
+	const { pieces, loading: piecesLoading } = usePiecesByState(
+		PRACTICED_PIECE_STATES,
+	);
 	const { sections, loading: sectionsLoading } = useAllSections(
 		pieces,
 		piecesLoading,

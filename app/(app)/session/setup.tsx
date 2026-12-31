@@ -15,7 +15,7 @@ import {
 import { LoadingScreen } from "@/components/ui/CenteredScreen";
 import { ScreenContent } from "@/components/ui/ScreenContent";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePieces } from "@/hooks/use-pieces";
+import { PRACTICED_PIECE_STATES, usePiecesByState } from "@/hooks/use-pieces";
 import { useAllSections } from "@/hooks/use-sections";
 import { useSessionPresets } from "@/hooks/use-session-presets";
 import {
@@ -60,7 +60,9 @@ export default function SessionSetupScreen() {
 	const presetId = params.presetId ?? SCRATCH_PRESET_ID;
 	const isCustom = presetId === SCRATCH_PRESET_ID;
 
-	const { pieces, loading: piecesLoading } = usePieces();
+	const { pieces, loading: piecesLoading } = usePiecesByState(
+		PRACTICED_PIECE_STATES,
+	);
 	const { sections, loading: sectionsLoading } = useAllSections(
 		pieces,
 		piecesLoading,
