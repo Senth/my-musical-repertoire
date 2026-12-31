@@ -181,6 +181,43 @@ describe("useAllSections", () => {
 		expect(ids(result.current.completePieces)).toEqual(["a"]);
 	});
 
+	it("keeps a confirmed list complete when only its sync status changes", async () => {
+		const pieces = [makePiece({ id: "a", sectionCount: 2 })];
+		const { result } = await renderHook(() => useAllSections(pieces, false));
+		await deliver("a");
+		await deliverFrom(true, "a");
+		await deliverFrom(true, "a");
+		expect(result.current.completePieces).toEqual(pieces);
+		expect(result.current.synced).toBe(false);
+
+		await deliverFrom(true, "a", "a1");
+		expect(result.current.completePieces).toEqual([]);
+		await deliverFrom(true, "a", "a1");
+		expect(result.current.completePieces).toEqual([]);
+	});
+
+	it("keeps an unreadable piece plannable only where it is planned as a whole", async () => {
+		const pieces = [
+			makePiece({ id: "learning", state: "learning" }),
+			makePiece({ id: "stabilizing", state: "stabilizing" }),
+			makePiece({ id: "maintenance", state: "maintenance" }),
+			makePiece({ id: "performance", state: "performance" }),
+		];
+		const { result } = await renderHook(() => useAllSections(pieces, false));
+		expect(result.current.plannablePieces).toEqual([]);
+
+		for (const { id = "" } of pieces) {
+			await act(() =>
+				failures.get(pathOf(id))?.(new Error("permission-denied")),
+			);
+		}
+		expect(ids(result.current.plannablePieces)).toEqual([
+			"maintenance",
+			"performance",
+		]);
+		expect(result.current.readyPieces).toEqual([]);
+	});
+
 	it("shows cached sections but is synced only once the server confirms them", async () => {
 		const { result } = await renderSections(["a"]);
 		expect((onSnapshot as jest.Mock).mock.calls[0][1]).toEqual({

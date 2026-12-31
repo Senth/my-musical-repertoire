@@ -107,7 +107,7 @@ export default function OverviewScreen() {
 	const hasPracticedTechnique = useHasPracticedTechnique();
 	const {
 		sections,
-		readyPieces,
+		plannablePieces,
 		loading: sectionsLoading,
 	} = useAllSections(pieces, piecesLoading);
 	const [contentShown, setContentShown] = useState(false);
@@ -171,8 +171,8 @@ export default function OverviewScreen() {
 
 	const now = useMemo(() => new Date(), []);
 	const pieceSuggestions = useMemo(
-		() => suggestPieces(readyPieces, sections, now),
-		[readyPieces, sections, now],
+		() => suggestPieces(plannablePieces, sections, now),
+		[plannablePieces, sections, now],
 	);
 	const techniqueSuggestions = useMemo(
 		() => suggestTechniques(techniques, now),
@@ -229,7 +229,7 @@ export default function OverviewScreen() {
 
 				{pieceSuggestions.emptyStateKey &&
 					!maybeDormantPieces &&
-					readyPieces.length === pieces.length && (
+					plannablePieces.length === pieces.length && (
 						<Text
 							variant="bodyLarge"
 							style={{

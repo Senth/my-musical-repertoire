@@ -283,6 +283,10 @@ export function useReorderSections() {
 	return { reorderSections };
 }
 
+function sectionIds(sections: Section[] | null) {
+	return sections?.map(({ id }) => id).join(",");
+}
+
 export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 	const { user } = useAuth();
 	const uid = user?.uid;
@@ -290,7 +294,7 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 		uid?: string;
 		byPiece: Record<
 			string,
-			{ sections: Section[]; confirmed: boolean; failed: boolean }
+			{ sections: Section[] | null; confirmed: boolean; synced: boolean }
 		>;
 	}>({ byPiece: {} });
 
@@ -325,30 +329,38 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 					const sections = snap.docs.map((d) =>
 						fromFirestore(d.id, d.data() as FirestoreSection, pid, uid),
 					);
-					setSnapshot((prev) => ({
-						uid,
-						byPiece: {
-							...prev.byPiece,
-							[pid]: {
-								sections,
-								confirmed: !snap.metadata.fromCache,
-								failed: false,
+					const synced = !snap.metadata.fromCache;
+					setSnapshot((prev) => {
+						const last = prev.byPiece[pid];
+						const confirmed =
+							synced ||
+							(!!last?.confirmed &&
+								sectionIds(last.sections) === sectionIds(sections));
+						return {
+							uid,
+							byPiece: {
+								...prev.byPiece,
+								[pid]: { sections, confirmed, synced },
 							},
-						},
-					}));
+						};
+					});
 				},
 				() =>
-					setSnapshot((prev) => ({
-						uid,
-						byPiece: {
-							...prev.byPiece,
-							[pid]: {
-								sections: prev.byPiece[pid]?.sections ?? [],
-								confirmed: prev.byPiece[pid]?.confirmed ?? false,
-								failed: true,
+					setSnapshot((prev) => {
+						const last = prev.byPiece[pid];
+						const known = last?.confirmed || !!last?.sections?.length;
+						return {
+							uid,
+							byPiece: {
+								...prev.byPiece,
+								[pid]: {
+									sections: known ? last.sections : null,
+									confirmed: !!last?.confirmed,
+									synced: false,
+								},
 							},
-						},
-					})),
+						};
+					}),
 			),
 		);
 		return () => {
@@ -356,14 +368,15 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 		};
 	}, [uid, pieceIds]);
 
-	const { readyPieces, completePieces } = useMemo(() => {
+	const pieceLists = useMemo(() => {
 		const byPiece = snapshot.uid === uid ? snapshot.byPiece : {};
 		return {
-			readyPieces: pieces.filter(({ id }) => {
+			readyPieces: pieces.filter(({ id }) => byPiece[id ?? ""]?.sections),
+			plannablePieces: pieces.filter(({ id, state }) => {
 				const entry = byPiece[id ?? ""];
 				return (
 					entry &&
-					(!entry.failed || entry.confirmed || entry.sections.length > 0)
+					(entry.sections || state === "maintenance" || state === "performance")
 				);
 			}),
 			completePieces: pieces.filter(({ id, sectionCount }) => {
@@ -371,7 +384,7 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 				return (
 					entry &&
 					(entry.confirmed ||
-						entry.sections.length >= Math.max(1, sectionCount ?? 0))
+						(entry.sections?.length ?? 0) >= Math.max(1, sectionCount ?? 0))
 				);
 			}),
 		};
@@ -383,9 +396,9 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 		return {
 			sections: ids.flatMap((id) => byPiece[id]?.sections ?? []),
 			loading: piecesLoading || ids.some((id) => !byPiece[id]),
-			synced: ids.every((id) => byPiece[id]?.confirmed && !byPiece[id].failed),
+			synced: ids.every((id) => byPiece[id]?.synced),
 		};
 	}, [uid, pieceIds, piecesLoading, snapshot]);
 
-	return { ...all, readyPieces, completePieces };
+	return { ...all, ...pieceLists };
 }

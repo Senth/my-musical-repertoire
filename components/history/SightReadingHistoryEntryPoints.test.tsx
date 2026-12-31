@@ -1,4 +1,5 @@
 import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { onSnapshot } from "firebase/firestore";
 import { PaperProvider } from "react-native-paper";
 import "@/i18n";
 import OverviewScreen from "@/app/(app)/(tabs)/overview";
@@ -22,6 +23,8 @@ jest.mock("@/hooks/use-progress-series", () => ({
 }));
 const mockBack = jest.fn();
 const mockSetOptions = jest.fn();
+const mockUser = { uid: "u" };
+let mockSectionsUnreadable = false;
 let mockCompact = true;
 let mockTechniques: TechniqueItem[] = [];
 let mockFilters: TechniqueFilters | undefined;
@@ -29,7 +32,7 @@ let mockLoading = false;
 let mockSectionsLoading = false;
 let mockPieces: Piece[] = [];
 let mockPiecesLoading = false;
-let mockReadyPieces: Piece[] | undefined;
+let mockPlannablePieces: Piece[] | undefined;
 let mockAnyPiece: boolean | null | undefined = false;
 let mockHasPracticedPiece: boolean | null | undefined = false;
 const mockHasAnyPiece = jest.fn((enabled: boolean) =>
@@ -56,7 +59,7 @@ jest.mock("expo-router/js-tabs", () => ({
 	useBottomTabBarHeight: () => 0,
 }));
 jest.mock("@/contexts/AuthContext", () => ({
-	useAuth: () => ({ user: { uid: "u" } }),
+	useAuth: () => ({ user: mockUser }),
 }));
 jest.mock("@/hooks/use-techniques", () => ({
 	useTechniquesByState: () => ({
@@ -74,12 +77,28 @@ jest.mock("@/hooks/use-pieces", () => ({
 	useHasAnyPiece: (enabled: boolean) => mockHasAnyPiece(enabled),
 	useHasPracticedPiece: () => mockHasPracticedPiece,
 }));
+jest.mock("@/config/firebase", () => ({ db: {}, auth: {} }));
+jest.mock("firebase/firestore", () => ({
+	...jest.requireActual("firebase/firestore"),
+	collection: jest.fn(),
+	onSnapshot: jest.fn(),
+	orderBy: jest.fn(),
+	query: jest.fn(),
+	where: jest.fn(),
+}));
 jest.mock("@/hooks/use-sections", () => ({
-	useAllSections: (pieces: Piece[]) => ({
-		sections: [],
-		readyPieces: mockReadyPieces ?? pieces,
-		loading: mockSectionsLoading,
-	}),
+	useAllSections: (pieces: Piece[], loading: boolean) =>
+		mockSectionsUnreadable
+			? jest
+					.requireActual<typeof import("@/hooks/use-sections")>(
+						"@/hooks/use-sections",
+					)
+					.useAllSections(pieces, loading)
+			: {
+					sections: [],
+					plannablePieces: mockPlannablePieces ?? pieces,
+					loading: mockSectionsLoading,
+				},
 }));
 jest.mock("@/hooks/use-session-presets", () => ({
 	useSessionPresets: () => ({ presets: [], scratch: null, loading: false }),
@@ -134,12 +153,13 @@ jest.mock("@/hooks/use-sight-reading-history", () => ({
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	mockSectionsUnreadable = false;
 	mockCompact = true;
 	mockFilters = undefined;
 	mockLoading = false;
 	mockSectionsLoading = false;
 	mockPieces = [];
-	mockReadyPieces = undefined;
+	mockPlannablePieces = undefined;
 	mockPiecesLoading = false;
 	mockAnyPiece = false;
 	mockHasPracticedPiece = false;
@@ -378,7 +398,7 @@ it("claims neither an empty library nor a filled one when the library checks fai
 it("leaves a piece with unreadable sections out of the suggestions, and claims nothing in its place", async () => {
 	const readable = makePiece({ id: "readable", title: "Nocturne" });
 	mockPieces = [makePiece({ id: "unreadable", title: "Invention" }), readable];
-	mockReadyPieces = [readable];
+	mockPlannablePieces = [readable];
 	const view = () => (
 		<PaperProvider theme={lightTheme}>
 			<OverviewScreen />
@@ -395,11 +415,30 @@ it("leaves a piece with unreadable sections out of the suggestions, and claims n
 		[makePiece({ id: "readable", lastPracticed: new Date() })],
 		[makePiece({ id: "readable", state: "maintenance" })],
 	]) {
-		mockReadyPieces = ready;
+		mockPlannablePieces = ready;
 		await screen.rerender(view());
 		expect(screen.getByText("See all pieces")).toBeTruthy();
 		expect(screen.queryByText(emptyTexts)).toBeNull();
 	}
+});
+
+it("suggests a due run-through when the only piece's sections cannot be read", async () => {
+	mockSectionsUnreadable = true;
+	(onSnapshot as jest.Mock).mockImplementation(
+		(_query, _options, _next, fail) => {
+			fail(new Error("permission-denied"));
+			return jest.fn();
+		},
+	);
+	mockPieces = [
+		makePiece({ id: "due", title: "Invention", state: "maintenance" }),
+	];
+	const screen = await render(
+		<PaperProvider theme={lightTheme}>
+			<OverviewScreen />
+		</PaperProvider>,
+	);
+	expect(screen.getByText("Invention")).toBeTruthy();
 });
 
 it("waits for the practiced-piece check", async () => {

@@ -23,8 +23,6 @@ import {
 	useTechniquesByState,
 } from "@/hooks/use-techniques";
 import { useUpNavigation } from "@/hooks/use-up-navigation";
-import type { Piece } from "@/models/piece";
-import type { Section } from "@/models/section";
 import type {
 	ActiveSession,
 	BlockExecutionState,
@@ -62,36 +60,23 @@ export default function SessionSetupScreen() {
 	const presetId = params.presetId ?? SCRATCH_PRESET_ID;
 	const isCustom = presetId === SCRATCH_PRESET_ID;
 
-	const { pieces: currentPieces, loading: piecesLoading } = usePiecesByState(
+	const { pieces, loading: piecesLoading } = usePiecesByState(
 		PRACTICED_PIECE_STATES,
 	);
 	const {
-		sections: currentSections,
-		readyPieces,
+		sections,
+		plannablePieces,
 		loading: sectionsLoading,
-	} = useAllSections(currentPieces, piecesLoading);
-	const [settled, setSettled] = useState<{
-		pieces: Piece[];
-		sections: Section[];
-		everyPieceReady: boolean;
-	}>();
-	if (
-		!piecesLoading &&
-		!sectionsLoading &&
-		(settled?.pieces !== readyPieces || settled.sections !== currentSections)
-	) {
-		setSettled({
-			pieces: readyPieces,
-			sections: currentSections,
-			everyPieceReady: readyPieces.length === currentPieces.length,
-		});
-	}
+	} = useAllSections(pieces, piecesLoading);
+	const everyPiecePlannable = plannablePieces.length === pieces.length;
+	const [contentShown, setContentShown] = useState(false);
+	if (!sectionsLoading && !contentShown) setContentShown(true);
 	const { techniques, loading: techniquesLoading } = useTechniquesByState(
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
 	);
 	const { presets, scratch, loading: presetsLoading } = useSessionPresets();
 	const loading =
-		piecesLoading || !settled || techniquesLoading || presetsLoading;
+		piecesLoading || !contentShown || techniquesLoading || presetsLoading;
 
 	const [starting, setStarting] = useState<boolean>(false);
 	// Screen state only — deciding fresh each session is the point.
@@ -115,14 +100,21 @@ export default function SessionSetupScreen() {
 	// leftover minutes handed to learning/stabilizing have to be taken back).
 	const basePlan = useMemo(() => {
 		if (loading) return null;
-		const { pieces, sections } = settled;
-		return buildPlan(allocation, pieces, sections, techniques, undefined, {
-			presetId: isCustom ? null : presetId,
-			presetName,
-		});
+		return buildPlan(
+			allocation,
+			plannablePieces,
+			sections,
+			techniques,
+			undefined,
+			{
+				presetId: isCustom ? null : presetId,
+				presetName,
+			},
+		);
 	}, [
 		allocation,
-		settled,
+		plannablePieces,
+		sections,
 		techniques,
 		loading,
 		isCustom,
@@ -140,38 +132,35 @@ export default function SessionSetupScreen() {
 	const optIn = basePlan?.maintenanceOptIn ?? null;
 
 	const plan = useMemo(() => {
-		if (!basePlan || !settled) return null;
+		if (!basePlan) return null;
 		if (!optInAccepted || !optIn) return basePlan;
-		const { pieces, sections } = settled;
-		return buildPlan(allocation, pieces, sections, techniques, undefined, {
-			forcedMaintenancePieceId: optIn.pieceId,
-			presetId: isCustom ? null : presetId,
-			presetName,
-		});
+		return buildPlan(
+			allocation,
+			plannablePieces,
+			sections,
+			techniques,
+			undefined,
+			{
+				forcedMaintenancePieceId: optIn.pieceId,
+				presetId: isCustom ? null : presetId,
+				presetName,
+			},
+		);
 	}, [
 		basePlan,
 		optInAccepted,
 		optIn,
 		allocation,
-		settled,
+		plannablePieces,
+		sections,
 		techniques,
 		isCustom,
 		presetId,
 		presetName,
 	]);
 
-	const startable =
-		!!plan?.blocks.length &&
-		plan.blocks.every(
-			(block) =>
-				(!block.pieceId || currentPieces.some((p) => p.id === block.pieceId)) &&
-				blockSectionIds(block).every((id) =>
-					currentSections.some((s) => s.id === id),
-				),
-		);
-
 	const handleStart = async () => {
-		if (!user || !plan || !startable) return;
+		if (!user || !plan?.blocks.length) return;
 		setStarting(true);
 		try {
 			const blockStates: BlockExecutionState[] = plan.blocks.map((_, idx) => ({
@@ -230,7 +219,7 @@ export default function SessionSetupScreen() {
 									block={block}
 								/>
 							))
-						) : settled.everyPieceReady ? (
+						) : everyPiecePlannable ? (
 							<Card mode="contained">
 								<Card.Content>
 									<Text variant="bodyMedium">
@@ -243,7 +232,7 @@ export default function SessionSetupScreen() {
 							?.filter(
 								(o) =>
 									o.reason === "practiced-today" &&
-									(settled.everyPieceReady || o.kind === "technique"),
+									(everyPiecePlannable || o.kind === "technique"),
 							)
 							.map((o) => (
 								<OmittedRow key={`omitted:${o.kind}`} slot={o} />
@@ -263,7 +252,7 @@ export default function SessionSetupScreen() {
 						mode="contained"
 						onPress={handleStart}
 						loading={starting}
-						disabled={starting || !startable}
+						disabled={starting || !plan?.blocks.length}
 					>
 						{t("screen.session.setup.start")}
 					</Button>
