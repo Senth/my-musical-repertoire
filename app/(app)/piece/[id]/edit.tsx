@@ -7,10 +7,11 @@ import { HistoryAutocompleteInput } from "@/components/piece/HistoryAutocomplete
 import { DropdownField } from "@/components/ui/DropdownField";
 import { FormScaffold } from "@/components/ui/FormScaffold";
 import { FormTextField } from "@/components/ui/FormTextField";
-import { usePieces, useUpdatePiece } from "@/hooks/use-pieces";
+import { usePiece, usePiecesByState, useUpdatePiece } from "@/hooks/use-pieces";
 import { useUpNavigation } from "@/hooks/use-up-navigation";
 import { PIECE_STATES, type PieceState } from "@/models/piece";
 import { space } from "@/theme/tokens";
+import { UNSHELVED_PIECE_STATES } from "@/utils/list-filtering";
 import {
 	collectionSuggestions,
 	composerSuggestions,
@@ -22,10 +23,9 @@ export default function EditPieceScreen() {
 	const theme = useTheme();
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const goBack = useUpNavigation(`/piece/${id}`);
-	const { pieces } = usePieces();
+	const { pieces } = usePiecesByState(UNSHELVED_PIECE_STATES);
+	const { piece } = usePiece(id);
 	const { updatePiece } = useUpdatePiece();
-
-	const piece = pieces.find((p) => p.id === id);
 
 	const [title, setTitle] = useState(piece?.title ?? "");
 	const [composer, setComposer] = useState(piece?.composer ?? "");

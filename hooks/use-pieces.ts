@@ -209,35 +209,6 @@ export function useHasPracticedPiece(): boolean | undefined {
 	return hasPracticed;
 }
 
-export function usePieces() {
-	const { user } = useAuth();
-	const [pieces, setPieces] = useState<Piece[]>([]);
-	const [loading, setLoading] = useState(true);
-
-	useEffect(() => {
-		if (!user) {
-			setPieces([]);
-			setLoading(false);
-			return;
-		}
-
-		const piecesRef = collection(db, "users", user.uid, "pieces");
-		const q = query(piecesRef);
-
-		const unsubscribe = onSnapshot(q, (snapshot) => {
-			const result = snapshot.docs.map((doc) =>
-				fromFirestore(doc.id, doc.data() as FirestorePiece, user.uid),
-			);
-			setPieces(result);
-			setLoading(false);
-		});
-
-		return unsubscribe;
-	}, [user]);
-
-	return { pieces, loading };
-}
-
 export function useAddPiece() {
 	const { user } = useAuth();
 
