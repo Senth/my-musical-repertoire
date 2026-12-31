@@ -57,7 +57,7 @@ const mockHistory = {
 	error: null as Error | null,
 	loadMore: jest.fn(),
 };
-let mockPiecesLoading = false;
+let mockPieceLoading = false;
 let mockMissingPiece = false;
 
 jest.mock("expo-router", () => ({
@@ -71,9 +71,12 @@ jest.mock("@/hooks/use-page-inset", () => ({
 	usePageInset: () => jest.requireActual("@/theme/tokens").inset.compact,
 }));
 jest.mock("@/hooks/use-pieces", () => ({
-	usePieces: () => ({
-		pieces: mockMissingPiece ? [] : [{ id: "piece", title: "Ballade No. 1" }],
-		loading: mockPiecesLoading,
+	usePiece: (id: string) => ({
+		piece:
+			mockMissingPiece || mockPieceLoading
+				? undefined
+				: { id, title: "Ballade No. 1" },
+		loading: mockPieceLoading,
 	}),
 }));
 jest.mock("@/hooks/use-practice-history", () => ({
@@ -121,7 +124,7 @@ beforeEach(() => {
 	mockHistory.loading = false;
 	mockHistory.hasMore = false;
 	mockHistory.error = null;
-	mockPiecesLoading = false;
+	mockPieceLoading = false;
 	mockMissingPiece = false;
 	jest.clearAllMocks();
 });
@@ -315,4 +318,11 @@ it("shows a missing-piece message without a practice action", async () => {
 	const screen = await renderScreen();
 	expect(screen.getByText("Piece not found")).toBeTruthy();
 	expect(screen.queryByRole("button", { name: "Practice" })).toBeNull();
+});
+
+it("does not claim the piece is missing while it loads", async () => {
+	mockPieceLoading = true;
+	const screen = await renderScreen();
+	expect(screen.queryByText("Piece not found")).toBeNull();
+	expect(screen.queryByText("History")).toBeNull();
 });

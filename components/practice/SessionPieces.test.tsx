@@ -1,0 +1,171 @@
+import { act, fireEvent, render } from "@testing-library/react-native";
+import { PaperProvider } from "react-native-paper";
+import "@/i18n";
+import CoachScreen from "@/app/(app)/session/coach";
+import SessionSummaryScreen from "@/app/(app)/session/summary";
+import type { Piece } from "@/models/piece";
+import type { ActiveSession, PlannedBlock } from "@/models/session";
+import { lightTheme } from "@/theme";
+import { makePiece } from "@/utils/test-factories";
+
+const mockReplace = jest.fn();
+const mockUsePiece = jest.fn();
+const mockUsePiecesById = jest.fn();
+const mockUseAllSections = jest.fn();
+const mockUser = { uid: "u1" };
+let mockSession: ActiveSession;
+let mockPieces: Record<string, Piece>;
+
+jest.mock("expo-router", () => ({
+	useFocusEffect: jest.fn(),
+	useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
+}));
+jest.mock("@/contexts/AuthContext", () => ({
+	useAuth: () => ({ user: mockUser }),
+}));
+jest.mock("@/hooks/use-active-session", () => {
+	const { useState } = require("react");
+	return {
+		useActiveSession: () => {
+			const [session, setSession] = useState(mockSession);
+			return { session, setSession, loaded: true };
+		},
+	};
+});
+jest.mock("@/hooks/use-coach-exit-guard", () => ({
+	useCoachExitGuard: () => ({
+		confirmVisible: false,
+		dismissConfirm: jest.fn(),
+	}),
+}));
+jest.mock("@/hooks/use-session-pause", () => ({ useSessionPause: jest.fn() }));
+jest.mock("@/hooks/use-wake-lock", () => ({ useWakeLock: jest.fn() }));
+jest.mock("@/hooks/use-section-state", () => ({
+	useChangeSectionState: () => ({}),
+}));
+jest.mock("@/hooks/use-pieces", () => ({
+	usePiece: (id: string) => mockUsePiece(id),
+	usePiecesById: (ids: string[]) => mockUsePiecesById(ids),
+	useUpdatePiece: () => ({ updatePiece: jest.fn() }),
+}));
+jest.mock("@/hooks/use-sections", () => ({
+	useAllSections: (pieces: Piece[], loading: boolean) =>
+		mockUseAllSections(pieces, loading),
+}));
+jest.mock("@/hooks/use-techniques", () => ({
+	useCurriculumTechniques: () => ({ techniques: [], failed: false }),
+}));
+jest.mock("@/hooks/use-last-practice-log", () => ({
+	useTechniqueLogs: () => ({}),
+}));
+jest.mock("@/utils/session-storage", () => ({
+	writeActiveSession: jest.fn().mockResolvedValue(undefined),
+	clearActiveSession: jest.fn(),
+}));
+jest.mock("@/utils/session-cue", () => ({ playBlockEndCue: jest.fn() }));
+jest.mock("@/components/practice/CoachShell", () => ({
+	CoachShell: ({ children }: { children: React.ReactNode }) => children,
+	formatMMSS: () => "0:00",
+}));
+jest.mock("@/components/practice/SightReadingBlockBody", () => ({
+	SightReadingBlockBody: () => null,
+}));
+jest.mock("@/app/(app)/technique/[id]/practice", () => ({
+	TechniquePracticeContent: () => null,
+}));
+jest.mock("@/components/technique/TechniqueCurriculumCard", () => ({
+	TechniqueCurriculumCard: () => null,
+}));
+jest.mock("@/app/(app)/piece/[id]/practice", () => {
+	const { Text } = require("react-native");
+	const { useCoach } = require("@/contexts/CoachContext");
+	return {
+		PiecePracticeContent: ({ pieceId }: { pieceId: string }) => (
+			<Text onPress={useCoach().saveAndNext}>{`Save ${pieceId}`}</Text>
+		),
+	};
+});
+
+function sessionOf(blocks: PlannedBlock[]): ActiveSession {
+	const now = new Date().toISOString();
+	return {
+		plan: { totalMinutes: 10, blocks, generatedAt: now },
+		startedAt: now,
+		sessionId: "s1",
+		currentBlockIndex: 0,
+		blockStates: blocks.map((_, index) => ({
+			index,
+			status: "pending",
+			elapsedSeconds: 0,
+			extendMinutes: 0,
+		})),
+		sessionElapsedSeconds: 0,
+		currentBlockStartedAt: now,
+	};
+}
+
+const maintenance = (pieceId: string): PlannedBlock => ({
+	kind: "repertoire-maintenance",
+	allocatedMinutes: 5,
+	pieceId,
+});
+
+beforeEach(() => {
+	jest.useFakeTimers();
+	jest.clearAllMocks();
+	mockPieces = {
+		first: makePiece({ id: "first", title: "Nocturne", durationSeconds: 240 }),
+		second: makePiece({ id: "second", title: "Ballade" }),
+	};
+	mockUsePiece.mockImplementation((id: string) => ({
+		piece: mockPieces[id],
+		loading: false,
+	}));
+	mockUsePiecesById.mockImplementation((ids: string[]) => ({
+		pieces: ids.map((id) => mockPieces[id]),
+		loading: false,
+	}));
+	mockUseAllSections.mockReturnValue({ sections: [], loading: false });
+});
+afterEach(() => jest.useRealTimers());
+
+it("asks for the current block's unknown duration, never the previous block's", async () => {
+	mockSession = sessionOf([maintenance("first"), maintenance("second")]);
+	const screen = await render(
+		<PaperProvider theme={lightTheme}>
+			<CoachScreen />
+		</PaperProvider>,
+	);
+
+	expect(mockUsePiece).toHaveBeenLastCalledWith("first");
+	await fireEvent.press(screen.getByText("Save first"));
+	await act(async () => {});
+	expect(screen.queryByText("Save first")).toBeNull();
+	expect(screen.getByText("Save second")).toBeTruthy();
+	expect(mockUsePiece).toHaveBeenLastCalledWith("second");
+	expect(screen.queryByText(/Ballade/)).toBeNull();
+
+	await fireEvent.press(screen.getByText("Save second"));
+	await act(async () => {});
+	expect(screen.getByText(/Ballade/)).toBeTruthy();
+	expect(screen.queryByText(/Nocturne/)).toBeNull();
+	expect(mockReplace).not.toHaveBeenCalled();
+});
+
+it("loads the summary's pieces and sections for this session only", async () => {
+	mockSession = sessionOf([
+		maintenance("second"),
+		{ kind: "sight-reading", allocatedMinutes: 5 },
+	]);
+	await render(
+		<PaperProvider theme={lightTheme}>
+			<SessionSummaryScreen />
+		</PaperProvider>,
+	);
+
+	expect(mockUsePiecesById).toHaveBeenLastCalledWith(["second"]);
+	expect(mockUseAllSections).toHaveBeenLastCalledWith(
+		[mockPieces.second],
+		false,
+	);
+});

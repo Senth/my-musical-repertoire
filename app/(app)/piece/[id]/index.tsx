@@ -28,7 +28,7 @@ import { DeletePieceDialog } from "@/components/ui/DeletePieceDialog";
 import { ErrorSnackbar } from "@/components/ui/ErrorSnackbar";
 import { useFabStyleStack } from "@/hooks/use-fab-style";
 import { usePageInset } from "@/hooks/use-page-inset";
-import { useDeletePiece, usePieces, useUpdatePiece } from "@/hooks/use-pieces";
+import { useDeletePiece, usePiece, useUpdatePiece } from "@/hooks/use-pieces";
 import { useChangeSectionState } from "@/hooks/use-section-state";
 import { useReorderSections, useSections } from "@/hooks/use-sections";
 import { useUpNavigation } from "@/hooks/use-up-navigation";
@@ -45,7 +45,7 @@ export default function PieceDetailScreen() {
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const goBack = useUpNavigation("/(app)/(tabs)/piece");
 
-	const { pieces, loading: piecesLoading } = usePieces();
+	const { piece, loading: pieceLoading } = usePiece(id);
 	const { sections, loading: sectionsLoading } = useSections(id ?? "");
 	const fabStyle = useFabStyleStack();
 	const pageInset = usePageInset();
@@ -53,8 +53,6 @@ export default function PieceDetailScreen() {
 	const { updatePiece } = useUpdatePiece();
 	const { reorderSections } = useReorderSections();
 	const { changeSectionState } = useChangeSectionState();
-
-	const piece = pieces.find((p) => p.id === id);
 
 	const [deleteDialogVisible, setDeleteDialogVisible] = useState(false);
 	const [deleteLoading, setDeleteLoading] = useState(false);
@@ -190,7 +188,7 @@ export default function PieceDetailScreen() {
 		[t, pageInset, theme.colors.surface, theme.colors.onSurfaceVariant],
 	);
 
-	if (piecesLoading) {
+	if (pieceLoading) {
 		return <LoadingScreen />;
 	}
 

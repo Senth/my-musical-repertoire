@@ -17,7 +17,7 @@ import { DropdownField } from "@/components/ui/DropdownField";
 import { FormScaffold } from "@/components/ui/FormScaffold";
 import { FormTextField } from "@/components/ui/FormTextField";
 import { useAutoFocusOnMount } from "@/hooks/use-auto-focus-on-mount";
-import { usePieces } from "@/hooks/use-pieces";
+import { usePiece } from "@/hooks/use-pieces";
 import {
 	useAddSection,
 	useArchiveSection,
@@ -40,8 +40,7 @@ export default function SectionEditScreen() {
 	const isNew = sectionId === "new";
 	const goBack = useUpNavigation(`/piece/${pieceId}`);
 
-	const { pieces } = usePieces();
-	const piece = pieces.find((p) => p.id === pieceId);
+	const { piece } = usePiece(pieceId);
 	const { sections, loading: sectionsLoading } = useSections(pieceId ?? "");
 	const section = isNew
 		? null

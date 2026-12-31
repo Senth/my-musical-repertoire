@@ -12,7 +12,7 @@ import { ScreenContent } from "@/components/ui/ScreenContent";
 import { useAuth } from "@/contexts/AuthContext";
 import { useActiveSession } from "@/hooks/use-active-session";
 import { useTechniqueLogs } from "@/hooks/use-last-practice-log";
-import { usePieces, useUpdatePiece } from "@/hooks/use-pieces";
+import { usePiecesById, useUpdatePiece } from "@/hooks/use-pieces";
 import { useChangeSectionState } from "@/hooks/use-section-state";
 import { useAllSections } from "@/hooks/use-sections";
 import { useCurriculumTechniques } from "@/hooks/use-techniques";
@@ -38,7 +38,12 @@ export default function SessionSummaryScreen() {
 	const router = useRouter();
 	const { user } = useAuth();
 	const { session, loaded } = useActiveSession(user);
-	const { pieces, loading: piecesLoading } = usePieces();
+	// Only the pieces this session actually touched — the summary reports on the
+	// session just practised, it does not audit the whole library.
+	const practisedIds = (session?.plan.blocks ?? [])
+		.map((b) => b.pieceId)
+		.filter((id): id is string => !!id);
+	const { pieces, loading: piecesLoading } = usePiecesById(practisedIds);
 	const { sections } = useAllSections(pieces, piecesLoading);
 	const { updatePiece } = useUpdatePiece();
 	const { changeSectionState } = useChangeSectionState();
@@ -75,17 +80,8 @@ export default function SessionSummaryScreen() {
 		}
 	};
 
-	// Only the pieces this session actually touched — the summary reports on the
-	// session just practised, it does not audit the whole library.
 	const nudges = useMemo(() => {
-		if (!session) return [];
-		const practisedIds = new Set(
-			session.plan.blocks
-				.map((b) => b.pieceId)
-				.filter((id): id is string => !!id),
-		);
 		return pieces
-			.filter((p) => p.id && practisedIds.has(p.id))
 			.map((p) => ({ piece: p, nudge: sectionNudge(p, sections) }))
 			.filter(
 				(
@@ -95,7 +91,7 @@ export default function SessionSummaryScreen() {
 					nudge: NonNullable<ReturnType<typeof sectionNudge>>;
 				} => entry.nudge != null,
 			);
-	}, [session, pieces, sections]);
+	}, [pieces, sections]);
 
 	const handleMoveToLearning = async (
 		pieceId: string,

@@ -27,7 +27,7 @@ jest.mock("@/hooks/use-up-navigation", () => ({
 	useUpNavigation: () => mockBack,
 }));
 jest.mock("@/hooks/use-pieces", () => ({
-	usePieces: () => ({ pieces: [mockPiece] }),
+	usePiece: () => ({ piece: mockPiece, loading: false }),
 }));
 jest.mock("@/hooks/use-sections", () => ({
 	useSections: () => ({ sections: [mockSection], loading: false }),

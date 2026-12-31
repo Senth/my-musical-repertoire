@@ -22,10 +22,9 @@ jest.mock("@/hooks/use-up-navigation", () => ({
 	useUpNavigation: () => jest.fn(),
 }));
 jest.mock("@/hooks/use-pieces", () => ({
-	usePieces: () => ({
-		pieces: [
-			{ id: "piece", title: "Ballade", composer: "Chopin", state: "learning" },
-		],
+	usePiece: (id: string) => ({
+		piece: { id, title: "Ballade", composer: "Chopin", state: "learning" },
+		loading: false,
 	}),
 }));
 jest.mock("@/hooks/use-sections", () => ({
