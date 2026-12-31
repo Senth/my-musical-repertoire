@@ -38,7 +38,11 @@ import { useIsCompact } from "@/hooks/use-is-compact";
 import { useListPrefs } from "@/hooks/use-list-prefs";
 import { usePageInset } from "@/hooks/use-page-inset";
 import { usePieceScores } from "@/hooks/use-piece-scores";
-import { useDeletePiece, usePieces } from "@/hooks/use-pieces";
+import {
+	useDeletePiece,
+	useHasAnyPiece,
+	usePiecesByState,
+} from "@/hooks/use-pieces";
 import { PIECE_STATES, type Piece } from "@/models/piece";
 import { scrollTail, size, space } from "@/theme/tokens";
 import { formatDaysAgo } from "@/utils/date";
@@ -87,8 +91,6 @@ export default function PiecesScreen() {
 	const theme = useTheme();
 	const router = useRouter();
 	const navigation = useNavigation();
-	const { pieces, loading } = usePieces();
-	const { scores } = usePieceScores(pieces, loading);
 	const { deletePiece } = useDeletePiece();
 	const fabStyle = useFabStyleTabs();
 	const fabVisible = useFabVisible();
@@ -111,6 +113,12 @@ export default function PiecesScreen() {
 		writePieceListPrefs,
 	);
 	const { filters } = prefs;
+	const { pieces, loading } = usePiecesByState(filters.states);
+	const { scores } = usePieceScores(pieces, loading);
+	const [displayStates, setDisplayStates] = useState<typeof filters.states>();
+	if (!loading && displayStates !== filters.states) {
+		setDisplayStates(filters.states);
+	}
 	const filtersActive = hasNonDefaultPieceFilters(filters);
 
 	const setFilters = useCallback(
@@ -135,13 +143,28 @@ export default function PiecesScreen() {
 	}, [navigation, t, filtersActive]);
 
 	const visiblePieces = useMemo(() => {
-		const matched = filterPieces(searchPieces(pieces, searchQuery), filters);
+		const matched = filterPieces(searchPieces(pieces, searchQuery), {
+			...filters,
+			states: displayStates ?? filters.states,
+		});
 		return sortPieces(
 			matched,
 			{ key: prefs.sortKey, dir: prefs.sortDir },
 			scores,
 		);
-	}, [pieces, searchQuery, filters, prefs.sortKey, prefs.sortDir, scores]);
+	}, [
+		pieces,
+		searchQuery,
+		filters,
+		displayStates,
+		prefs.sortKey,
+		prefs.sortDir,
+		scores,
+	]);
+	const hiddenBySearch = searchQuery.trim().length > 0;
+	const hasAnyPiece = useHasAnyPiece(
+		!loading && visiblePieces.length === 0 && !hiddenBySearch,
+	);
 
 	const composers = useMemo(() => availableComposers(pieces), [pieces]);
 	const collections = useMemo(() => availableCollections(pieces), [pieces]);
@@ -418,47 +441,47 @@ export default function PiecesScreen() {
 		/>
 	);
 
-	const libraryEmpty = pieces.length === 0;
-	const hiddenBySearch = searchQuery.trim().length > 0;
+	const libraryEmpty = !hiddenBySearch && hasAnyPiece === false;
 
-	const emptyState = (
-		<View
-			style={{
-				flex: 1,
-				minHeight: 0,
-				alignItems: "center",
-				justifyContent: "center",
-				padding: space.xxl,
-				gap: space.md,
-			}}
-		>
-			<Text
-				variant="bodyLarge"
-				style={{ color: theme.colors.onSurfaceVariant, textAlign: "center" }}
+	const emptyState =
+		!hiddenBySearch && hasAnyPiece === undefined ? null : (
+			<View
+				style={{
+					flex: 1,
+					minHeight: 0,
+					alignItems: "center",
+					justifyContent: "center",
+					padding: space.xxl,
+					gap: space.md,
+				}}
 			>
-				{libraryEmpty
-					? t("screen.pieces.noPieces")
-					: hiddenBySearch
-						? t("screen.pieces.noResults")
-						: t("screen.pieces.noMatchFilters")}
-			</Text>
-			{libraryEmpty ? (
-				<Button mode="contained" onPress={() => router.push("/piece/add")}>
-					{t("screen.pieces.addPiece")}
-				</Button>
-			) : (
-				<Button
-					mode="outlined"
-					onPress={() => {
-						clearFilters();
-						setSearchQuery("");
-					}}
+				<Text
+					variant="bodyLarge"
+					style={{ color: theme.colors.onSurfaceVariant, textAlign: "center" }}
 				>
-					{t("common.filter.clearAllFilters")}
-				</Button>
-			)}
-		</View>
-	);
+					{libraryEmpty
+						? t("screen.pieces.noPieces")
+						: hiddenBySearch
+							? t("screen.pieces.noResults")
+							: t("screen.pieces.noMatchFilters")}
+				</Text>
+				{libraryEmpty ? (
+					<Button mode="contained" onPress={() => router.push("/piece/add")}>
+						{t("screen.pieces.addPiece")}
+					</Button>
+				) : (
+					<Button
+						mode="outlined"
+						onPress={() => {
+							clearFilters();
+							setSearchQuery("");
+						}}
+					>
+						{t("common.filter.clearAllFilters")}
+					</Button>
+				)}
+			</View>
+		);
 
 	return (
 		<View
@@ -490,7 +513,7 @@ export default function PiecesScreen() {
 				clearAllLabel={t("common.filter.clearAll")}
 			/>
 
-			{loading ? (
+			{loading && displayStates === undefined ? (
 				<View
 					style={{
 						flex: 1,
