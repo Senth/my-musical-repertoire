@@ -99,6 +99,7 @@ export default function OverviewScreen() {
 	const noPracticedPieces = !piecesLoading && pieces.length === 0;
 	const hasAnyPiece = useHasAnyPiece(noPracticedPieces);
 	const onlyDormantPieces = noPracticedPieces && hasAnyPiece === true;
+	const maybeDormantPieces = noPracticedPieces && hasAnyPiece !== false;
 	const hasPracticedPiece = useHasPracticedPiece();
 	const { techniques, loading: techniquesLoading } = useTechniquesByState(
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
@@ -108,8 +109,12 @@ export default function OverviewScreen() {
 		pieces,
 		piecesLoading,
 	);
-	const [sectionsShown, setSectionsShown] = useState(false);
-	if (!sectionsLoading && !sectionsShown) setSectionsShown(true);
+	const [contentShown, setContentShown] = useState(false);
+	const contentLoading =
+		piecesLoading ||
+		sectionsLoading ||
+		(noPracticedPieces && hasAnyPiece === undefined);
+	if (!contentLoading && !contentShown) setContentShown(true);
 	const tabBarHeight = useBottomTabBarHeight();
 	const fabStyle = useFabStyleTabs();
 	const fabVisible = useFabVisible();
@@ -186,8 +191,7 @@ export default function OverviewScreen() {
 	if (
 		piecesLoading ||
 		techniquesLoading ||
-		(sectionsLoading && !sectionsShown) ||
-		(noPracticedPieces && hasAnyPiece === undefined) ||
+		(contentLoading && !contentShown) ||
 		hasPracticedPiece === undefined ||
 		hasPracticedTechnique === undefined
 	) {
@@ -222,7 +226,7 @@ export default function OverviewScreen() {
 
 				<Text variant="titleMedium">{t("screen.overview.practiceToday")}</Text>
 
-				{pieceSuggestions.emptyStateKey && !onlyDormantPieces && (
+				{pieceSuggestions.emptyStateKey && !maybeDormantPieces && (
 					<Text
 						variant="bodyLarge"
 						style={{

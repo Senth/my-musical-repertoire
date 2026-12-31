@@ -288,7 +288,10 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 	const uid = user?.uid;
 	const [snapshot, setSnapshot] = useState<{
 		uid?: string;
-		byPiece: Record<string, Section[]>;
+		byPiece: Record<
+			string,
+			{ sections: Section[]; synced: boolean; failed: boolean }
+		>;
 	}>({ byPiece: {} });
 
 	const pieceIds = pieces
@@ -317,15 +320,35 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 					where("archived", "==", false),
 					orderBy("order", "asc"),
 				),
+				{ includeMetadataChanges: true },
 				(snap) => {
 					const sections = snap.docs.map((d) =>
 						fromFirestore(d.id, d.data() as FirestoreSection, pid, uid),
 					);
 					setSnapshot((prev) => ({
 						uid,
-						byPiece: { ...prev.byPiece, [pid]: sections },
+						byPiece: {
+							...prev.byPiece,
+							[pid]: {
+								sections,
+								synced: !snap.metadata.fromCache,
+								failed: false,
+							},
+						},
 					}));
 				},
+				() =>
+					setSnapshot((prev) => ({
+						uid,
+						byPiece: {
+							...prev.byPiece,
+							[pid]: {
+								sections: prev.byPiece[pid]?.sections ?? [],
+								synced: false,
+								failed: true,
+							},
+						},
+					})),
 			),
 		);
 		return () => {
@@ -337,8 +360,10 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 		const ids = uid && pieceIds ? pieceIds.split(",") : [];
 		const byPiece = snapshot.uid === uid ? snapshot.byPiece : {};
 		return {
-			sections: ids.flatMap((id) => byPiece[id] ?? []),
+			sections: ids.flatMap((id) => byPiece[id]?.sections ?? []),
 			loading: piecesLoading || ids.some((id) => !byPiece[id]),
+			synced: ids.every((id) => byPiece[id]?.synced),
+			failed: ids.some((id) => byPiece[id]?.failed),
 		};
 	}, [uid, pieceIds, piecesLoading, snapshot]);
 }

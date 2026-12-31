@@ -148,3 +148,28 @@ it("keeps the pill of a selected composer who has no loaded piece", async () => 
 	const screen = await render(screenUi());
 	expect(screen.getByText("Erik Satie")).toBeTruthy();
 });
+
+it("keeps the empty state on screen while a status ticked from none loads", async () => {
+	mockUseHasAnyPiece.mockImplementation((enabled) => enabled || undefined);
+	setFilters({ states: [] });
+	mockUsePiecesByState.mockReturnValue({ pieces: [], loading: false });
+	const screen = await render(screenUi());
+	expect(screen.getByText(noMatchFilters)).toBeTruthy();
+
+	setFilters({ states: ["learning"] });
+	mockUsePiecesByState.mockReturnValue({ pieces: [], loading: true });
+	await screen.rerender(screenUi());
+	expect(screen.getByText(noMatchFilters)).toBeTruthy();
+
+	mockUsePiecesByState.mockReturnValue({ pieces: [nocturne], loading: false });
+	await screen.rerender(screenUi());
+	expect(screen.getByText("Nocturne")).toBeTruthy();
+	expect(screen.queryByText(noMatchFilters)).toBeNull();
+});
+
+it("needs no existence check when the loaded pieces are only filtered out", async () => {
+	setFilters({ composers: ["Erik Satie"] });
+	const screen = await render(screenUi());
+	expect(screen.getByText(noMatchFilters)).toBeTruthy();
+	expect(mockUseHasAnyPiece).not.toHaveBeenCalledWith(true);
+});

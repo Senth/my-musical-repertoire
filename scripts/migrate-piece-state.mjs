@@ -30,20 +30,17 @@ function readArgs() {
 }
 
 const { project, dryRun } = readArgs();
-console.log(
-	`Project: ${project}${dryRun ? " (dry run, nothing is written)" : ""}`,
-);
 
-initializeApp({ credential: applicationDefault(), projectId: project });
-const db = getFirestore();
-
-const snap = await db.collectionGroup("pieces").select("state").get();
-const missing = snap.docs.filter((doc) => doc.get("state") == null);
-console.log(`Found: ${snap.size}`);
-console.log(`Missing a status: ${missing.length}`);
-
-let written = 0;
 try {
+	initializeApp({ credential: applicationDefault(), projectId: project });
+	const db = getFirestore();
+
+	const snap = await db.collectionGroup("pieces").select("state").get();
+	const missing = snap.docs.filter((doc) => doc.get("state") == null);
+	console.log(`Found: ${snap.size}`);
+	console.log(`Missing a status: ${missing.length}`);
+
+	let written = 0;
 	for (let i = 0; !dryRun && i < missing.length; i += MAX_BATCH) {
 		const chunk = missing.slice(i, i + MAX_BATCH);
 		const batch = db.batch();
@@ -57,10 +54,10 @@ try {
 		await batch.commit();
 		written += chunk.length;
 	}
+	console.log(`Written: ${written}`);
 } catch (err) {
 	console.error(
-		`Write failed (code ${err.code ?? "unknown"}). A piece may have changed during the run. Run it again.`,
+		`Failed (code ${err.code ?? "unknown"}). A piece may have changed during the run. Run it again.`,
 	);
 	process.exitCode = 1;
 }
-console.log(`Written: ${written}`);

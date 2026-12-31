@@ -79,10 +79,15 @@ describe("shouldRecomputeScores", () => {
 });
 
 describe("usePieceScores", () => {
+	beforeEach(() => jest.clearAllMocks());
+
 	it("caches no score before the pieces and every section list have arrived", async () => {
 		const listeners = new Map<string, (snapshot: unknown) => void>();
-		(onSnapshot as jest.Mock).mockImplementation(([path], onNext) => {
-			listeners.set(path, onNext);
+		(onSnapshot as jest.Mock).mockImplementation(([path], ...args) => {
+			listeners.set(
+				path,
+				args.find((a) => typeof a === "function"),
+			);
 			return () => listeners.delete(path);
 		});
 		(readPieceScores as jest.Mock).mockResolvedValue(null);
@@ -100,13 +105,19 @@ describe("usePieceScores", () => {
 			"users/u1/pieces/b/sections",
 		]);
 		await act(() =>
-			listeners.get("users/u1/pieces/a/sections")?.({ docs: [] }),
+			listeners.get("users/u1/pieces/a/sections")?.({
+				metadata: { fromCache: false },
+				docs: [],
+			}),
 		);
 		expect(writePieceScores).not.toHaveBeenCalled();
 		expect(result.current).toEqual({ scores: {}, ready: false });
 
 		await act(() =>
-			listeners.get("users/u1/pieces/b/sections")?.({ docs: [] }),
+			listeners.get("users/u1/pieces/b/sections")?.({
+				metadata: { fromCache: false },
+				docs: [],
+			}),
 		);
 		expect(writePieceScores).toHaveBeenCalledTimes(1);
 		expect(writePieceScores).toHaveBeenCalledWith("u1", {
@@ -114,5 +125,65 @@ describe("usePieceScores", () => {
 			computedAt: expect.any(Number),
 		});
 		expect(result.current.ready).toBe(true);
+	});
+
+	const renderScores = async (stored: unknown = null) => {
+		let next: (snapshot: unknown) => void = () => {};
+		let fail: (error: Error) => void = () => {};
+		(onSnapshot as jest.Mock).mockImplementation((_query, ...args) => {
+			[next, fail] = args.filter((a) => typeof a === "function");
+			return jest.fn();
+		});
+		(readPieceScores as jest.Mock).mockResolvedValue(stored);
+		const pieces = [makePiece({ id: "a", sectionCount: 1 })];
+		const { result } = await renderHook(() => usePieceScores(pieces, false));
+		return {
+			result,
+			fail: () => act(() => fail(new Error("permission-denied"))),
+			deliver: (fromCache: boolean, ...labels: string[]) =>
+				act(() =>
+					next({
+						metadata: { fromCache },
+						docs: labels.map((label, order) => ({
+							id: label,
+							data: () => ({
+								label,
+								order,
+								archived: false,
+								state: "learning",
+								lastPracticed: { toDate: () => new Date(NOW) },
+							}),
+						})),
+					}),
+				),
+		};
+	};
+
+	it("scores cache-only sections without persisting, then persists the server's", async () => {
+		const { result, deliver } = await renderScores();
+
+		await deliver(true);
+		const provisional = result.current.scores.a;
+		expect(result.current).toEqual({
+			scores: { a: expect.any(Number) },
+			ready: true,
+		});
+		expect(writePieceScores).not.toHaveBeenCalled();
+
+		await deliver(false, "a1");
+		expect(result.current.scores.a).not.toBe(provisional);
+		expect(writePieceScores).toHaveBeenCalledTimes(1);
+		expect(writePieceScores).toHaveBeenCalledWith("u1", {
+			scores: result.current.scores,
+			computedAt: expect.any(Number),
+		});
+	});
+
+	it("scores after a failed sections watch without persisting", async () => {
+		const { result, fail } = await renderScores();
+
+		await fail();
+		expect(result.current.ready).toBe(true);
+		expect(writePieceScores).not.toHaveBeenCalled();
 	});
 });

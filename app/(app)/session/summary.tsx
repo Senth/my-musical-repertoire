@@ -44,7 +44,11 @@ export default function SessionSummaryScreen() {
 		.map((b) => b.pieceId)
 		.filter((id): id is string => !!id);
 	const { pieces, loading: piecesLoading } = usePiecesById(practisedIds);
-	const { sections } = useAllSections(pieces, piecesLoading);
+	const {
+		sections,
+		loading: sectionsLoading,
+		failed: sectionsFailed,
+	} = useAllSections(pieces, piecesLoading);
 	const { updatePiece } = useUpdatePiece();
 	const { changeSectionState } = useChangeSectionState();
 	const [busyPieceId, setBusyPieceId] = useState<string | null>(null);
@@ -81,6 +85,7 @@ export default function SessionSummaryScreen() {
 	};
 
 	const nudges = useMemo(() => {
+		if (sectionsLoading || sectionsFailed) return [];
 		return pieces
 			.map((p) => ({ piece: p, nudge: sectionNudge(p, sections) }))
 			.filter(
@@ -91,7 +96,7 @@ export default function SessionSummaryScreen() {
 					nudge: NonNullable<ReturnType<typeof sectionNudge>>;
 				} => entry.nudge != null,
 			);
-	}, [pieces, sections]);
+	}, [pieces, sections, sectionsLoading, sectionsFailed]);
 
 	const handleMoveToLearning = async (
 		pieceId: string,
@@ -159,7 +164,7 @@ export default function SessionSummaryScreen() {
 		techniqueIds,
 		techniques,
 		techniqueLogs,
-		nudges.length > 0,
+		sectionsLoading || nudges.length > 0,
 		new Date(),
 	);
 

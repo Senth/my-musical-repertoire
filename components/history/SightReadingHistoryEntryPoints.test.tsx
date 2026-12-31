@@ -330,6 +330,30 @@ it("waits for the library check, then links to an On hold library without the ad
 	expect(screen.queryByText(addPiece)).toBeNull();
 });
 
+it("keeps Overview on screen while the last practiced-state piece goes On hold", async () => {
+	mockPieces = [makePiece({ id: "piece", title: "Invention" })];
+	const view = () => (
+		<PaperProvider theme={lightTheme}>
+			<OverviewScreen />
+		</PaperProvider>
+	);
+	const screen = await render(view());
+	expect(screen.getByText("See all pieces")).toBeTruthy();
+
+	mockPieces = [];
+	mockAnyPiece = undefined;
+	await screen.rerender(view());
+	expect(screen.getByText("See all techniques")).toBeTruthy();
+	expect(screen.queryByText("See all pieces")).toBeNull();
+	expect(
+		screen.queryByText("Start by adding a piece to your repertoire."),
+	).toBeNull();
+
+	mockAnyPiece = true;
+	await screen.rerender(view());
+	expect(screen.getByText("See all pieces")).toBeTruthy();
+});
+
 it("waits for the practiced-piece check", async () => {
 	mockHasPracticedPiece = undefined;
 	const screen = await render(

@@ -162,9 +162,10 @@ export default function PiecesScreen() {
 		scores,
 	]);
 	const hiddenBySearch = searchQuery.trim().length > 0;
-	const hasAnyPiece = useHasAnyPiece(
-		!loading && visiblePieces.length === 0 && !hiddenBySearch,
+	const probedAnyPiece = useHasAnyPiece(
+		displayStates !== undefined && pieces.length === 0 && !hiddenBySearch,
 	);
+	const hasAnyPiece = pieces.length > 0 || probedAnyPiece;
 
 	const composers = useMemo(() => availableComposers(pieces), [pieces]);
 	const collections = useMemo(() => availableCollections(pieces), [pieces]);

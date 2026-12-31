@@ -26,6 +26,7 @@ const onHold = makePiece({
 const mockLibrary = [shelved, onHold];
 const mockUpdatePiece = jest.fn();
 let mockPiece: Piece | undefined;
+let mockPieceLoading: boolean;
 
 jest.mock("expo-router", () => ({
 	useLocalSearchParams: () => ({ id: "shelved" }),
@@ -37,7 +38,7 @@ jest.mock("@/hooks/use-up-navigation", () => ({
 	useUpNavigation: () => jest.fn(),
 }));
 jest.mock("@/hooks/use-pieces", () => ({
-	usePiece: () => ({ piece: mockPiece, loading: !mockPiece }),
+	usePiece: () => ({ piece: mockPiece, loading: mockPieceLoading }),
 	usePiecesByState: (states: PieceState[]) => ({
 		pieces: mockLibrary.filter((piece) => states.includes(piece.state)),
 		loading: false,
@@ -52,7 +53,8 @@ const inApp = (screen: ReactElement) => (
 
 beforeEach(() => {
 	jest.clearAllMocks();
-	mockPiece = undefined;
+	mockPiece = shelved;
+	mockPieceLoading = false;
 });
 
 it.each([
@@ -82,12 +84,19 @@ it.each([
 );
 
 it("fills in a Shelved piece once and keeps what the user typed", async () => {
+	mockPiece = undefined;
+	mockPieceLoading = true;
 	const screen = await render(inApp(<EditPieceScreen />));
 	const field = (name: string) =>
 		screen.getByLabelText(i18n.t(`screen.editPiece.${name}Label`));
-	expect(field("title").props.value).toBe("");
+	expect(
+		screen.queryByLabelText(i18n.t("screen.editPiece.titleLabel")),
+	).toBeNull();
+	expect(screen.queryByText(i18n.t("screen.editPiece.save"))).toBeNull();
+	expect(screen.getByRole("progressbar")).toBeTruthy();
 
 	mockPiece = shelved;
+	mockPieceLoading = false;
 	await screen.rerender(inApp(<EditPieceScreen />));
 	expect(field("title").props.value).toBe("Ballade");
 	expect(field("composer").props.value).toBe("Chopin");
@@ -109,4 +118,13 @@ it("fills in a Shelved piece once and keeps what the user typed", async () => {
 		"shelved",
 		expect.objectContaining({ title: "Ballade No. 1", state: "shelved" }),
 	);
+});
+
+it("says so when the piece to edit does not exist", async () => {
+	mockPiece = undefined;
+	const screen = await render(inApp(<EditPieceScreen />));
+	expect(
+		screen.getByText(i18n.t("screen.pieceDetail.pieceNotFound")),
+	).toBeTruthy();
+	expect(screen.queryByText(i18n.t("screen.editPiece.save"))).toBeNull();
 });

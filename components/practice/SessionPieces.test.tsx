@@ -2,15 +2,18 @@ import { act, fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 import "@/i18n";
 import CoachScreen from "@/app/(app)/session/coach";
+import SessionSetupScreen from "@/app/(app)/session/setup";
 import SessionSummaryScreen from "@/app/(app)/session/summary";
 import type { Piece } from "@/models/piece";
 import type { ActiveSession, PlannedBlock } from "@/models/session";
 import { lightTheme } from "@/theme";
-import { makePiece } from "@/utils/test-factories";
+import { writeActiveSession } from "@/utils/session-storage";
+import { makePiece, makeSection } from "@/utils/test-factories";
 
 const mockReplace = jest.fn();
 const mockUsePiece = jest.fn();
 const mockUsePiecesById = jest.fn();
+const mockUsePiecesByState = jest.fn();
 const mockUseAllSections = jest.fn();
 const mockUser = { uid: "u1" };
 let mockSession: ActiveSession;
@@ -18,11 +21,21 @@ let mockPieces: Record<string, Piece>;
 
 jest.mock("expo-router", () => ({
 	useFocusEffect: jest.fn(),
+	useLocalSearchParams: () => ({}),
 	useRouter: () => ({ push: jest.fn(), replace: mockReplace }),
 }));
 jest.mock("@/contexts/AuthContext", () => ({
 	useAuth: () => ({ user: mockUser }),
 }));
+jest.mock("@/hooks/use-up-navigation", () => ({
+	useUpNavigation: () => jest.fn(),
+}));
+jest.mock("@/hooks/use-session-presets", () => {
+	const scratch = { id: "custom", lines: { repertoireLearning: 10 } };
+	return {
+		useSessionPresets: () => ({ presets: [], scratch, loading: false }),
+	};
+});
 jest.mock("@/hooks/use-active-session", () => {
 	const { useState } = require("react");
 	return {
@@ -46,6 +59,7 @@ jest.mock("@/hooks/use-section-state", () => ({
 jest.mock("@/hooks/use-pieces", () => ({
 	usePiece: (id: string) => mockUsePiece(id),
 	usePiecesById: (ids: string[]) => mockUsePiecesById(ids),
+	usePiecesByState: () => mockUsePiecesByState(),
 	useUpdatePiece: () => ({ updatePiece: jest.fn() }),
 }));
 jest.mock("@/hooks/use-sections", () => ({
@@ -53,6 +67,7 @@ jest.mock("@/hooks/use-sections", () => ({
 		mockUseAllSections(pieces, loading),
 }));
 jest.mock("@/hooks/use-techniques", () => ({
+	useTechniquesByState: () => ({ techniques: [], loading: false }),
 	useCurriculumTechniques: () => ({ techniques: [], failed: false }),
 }));
 jest.mock("@/hooks/use-last-practice-log", () => ({
@@ -168,4 +183,77 @@ it("loads the summary's pieces and sections for this session only", async () => 
 		[mockPieces.second],
 		false,
 	);
+});
+
+it("gives no section advice before the sections arrive, or when they cannot be read", async () => {
+	mockPieces.first = makePiece({ id: "first", title: "Nocturne" });
+	mockSession = sessionOf([maintenance("first")]);
+	mockUseAllSections.mockReturnValue({
+		sections: [],
+		loading: true,
+		failed: false,
+	});
+	const view = () => (
+		<PaperProvider theme={lightTheme}>
+			<SessionSummaryScreen />
+		</PaperProvider>
+	);
+	const screen = await render(view());
+	expect(screen.queryByText(/Nocturne/)).toBeNull();
+	expect(screen.getByText("Done")).toBeTruthy();
+
+	mockUseAllSections.mockReturnValue({
+		sections: [],
+		loading: false,
+		failed: true,
+	});
+	await screen.rerender(view());
+	expect(screen.queryByText(/Nocturne/)).toBeNull();
+
+	mockUseAllSections.mockReturnValue({
+		sections: [],
+		loading: false,
+		failed: false,
+	});
+	await screen.rerender(view());
+	expect(screen.getByText(/Nocturne/)).toBeTruthy();
+});
+
+it("keeps the last preview startable while an added piece loads its sections", async () => {
+	const first = [mockPieces.first];
+	const sections = [
+		makeSection({ id: "s1", pieceId: "first", label: "Exposition" }),
+	];
+	mockUsePiecesByState.mockReturnValue({ pieces: first, loading: false });
+	mockUseAllSections.mockReturnValue({ sections, loading: false });
+	const view = () => (
+		<PaperProvider theme={lightTheme}>
+			<SessionSetupScreen />
+		</PaperProvider>
+	);
+	const screen = await render(view());
+	expect(screen.getByText(/Nocturne/)).toBeTruthy();
+
+	const both = [mockPieces.first, mockPieces.second];
+	mockUsePiecesByState.mockReturnValue({ pieces: both, loading: false });
+	mockUseAllSections.mockReturnValue({ sections, loading: true });
+	await screen.rerender(view());
+	expect(screen.getByText(/Nocturne/)).toBeTruthy();
+	expect(screen.queryByText(/Ballade/)).toBeNull();
+	await fireEvent.press(screen.getByText("Start session"));
+	expect(writeActiveSession).toHaveBeenCalledWith(
+		"u1",
+		expect.objectContaining({
+			plan: expect.objectContaining({
+				blocks: [expect.objectContaining({ pieceId: "first" })],
+			}),
+		}),
+	);
+
+	(writeActiveSession as jest.Mock).mockClear();
+	const second = [mockPieces.second];
+	mockUsePiecesByState.mockReturnValue({ pieces: second, loading: false });
+	await screen.rerender(view());
+	await fireEvent.press(screen.getByText("Start session"));
+	expect(writeActiveSession).not.toHaveBeenCalled();
 });

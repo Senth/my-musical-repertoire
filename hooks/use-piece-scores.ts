@@ -67,10 +67,11 @@ export function usePieceScores(
 	piecesLoading: boolean,
 ): PieceScores {
 	const { user } = useAuth();
-	const { sections, loading: sectionsLoading } = useAllSections(
-		pieces,
-		piecesLoading,
-	);
+	const {
+		sections,
+		loading: sectionsLoading,
+		synced,
+	} = useAllSections(pieces, piecesLoading);
 	const [cache, setCache] = useState<PieceScoreCache | null>(null);
 	const [cacheLoaded, setCacheLoaded] = useState(false);
 	const uid = user?.uid ?? null;
@@ -112,11 +113,11 @@ export function usePieceScores(
 
 	const persisted = useRef<PieceScoreCache | null>(null);
 	useEffect(() => {
-		if (!uid || !fresh || persisted.current === fresh) return;
+		if (!uid || !synced || !fresh || persisted.current === fresh) return;
 		persisted.current = fresh;
 		writePieceScores(uid, fresh);
 		setCache(fresh);
-	}, [uid, fresh]);
+	}, [uid, synced, fresh]);
 
 	const active = fresh ?? cache;
 	return {

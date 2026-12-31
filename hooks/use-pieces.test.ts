@@ -356,6 +356,13 @@ describe("constrained piece readers", () => {
 		expect(unsubscribe).toHaveBeenCalledTimes(1);
 	});
 
+	it("reads a failed existence probe as a library with pieces", async () => {
+		const { result } = await renderHook(() => useHasAnyPiece(true));
+
+		await act(() => failures[0]?.(new Error("permission-denied")));
+		expect(result.current).toBe(true);
+	});
+
 	it("probes for any practiced piece and reads a failure as none", async () => {
 		const { result, unmount } = await renderHook(() => useHasPracticedPiece());
 

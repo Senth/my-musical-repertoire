@@ -23,6 +23,8 @@ import {
 	useTechniquesByState,
 } from "@/hooks/use-techniques";
 import { useUpNavigation } from "@/hooks/use-up-navigation";
+import type { Piece } from "@/models/piece";
+import type { Section } from "@/models/section";
 import type {
 	ActiveSession,
 	BlockExecutionState,
@@ -60,17 +62,28 @@ export default function SessionSetupScreen() {
 	const presetId = params.presetId ?? SCRATCH_PRESET_ID;
 	const isCustom = presetId === SCRATCH_PRESET_ID;
 
-	const { pieces, loading: piecesLoading } = usePiecesByState(
+	const { pieces: currentPieces, loading: piecesLoading } = usePiecesByState(
 		PRACTICED_PIECE_STATES,
 	);
-	const { sections, loading: sectionsLoading } = useAllSections(
-		pieces,
-		piecesLoading,
-	);
+	const { sections: currentSections, loading: sectionsLoading } =
+		useAllSections(currentPieces, piecesLoading);
+	const [settled, setSettled] = useState<{
+		pieces: Piece[];
+		sections: Section[];
+	}>();
+	if (
+		!piecesLoading &&
+		!sectionsLoading &&
+		(settled?.pieces !== currentPieces || settled.sections !== currentSections)
+	) {
+		setSettled({ pieces: currentPieces, sections: currentSections });
+	}
 	const { techniques, loading: techniquesLoading } = useTechniquesByState(
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
 	);
 	const { presets, scratch, loading: presetsLoading } = useSessionPresets();
+	const loading =
+		piecesLoading || !settled || techniquesLoading || presetsLoading;
 
 	const [starting, setStarting] = useState<boolean>(false);
 	// Screen state only — deciding fresh each session is the point.
@@ -93,21 +106,17 @@ export default function SessionSetupScreen() {
 	// offer shown below the preview; ticking it rebuilds the whole plan (the
 	// leftover minutes handed to learning/stabilizing have to be taken back).
 	const basePlan = useMemo(() => {
-		if (piecesLoading || techniquesLoading || sectionsLoading || presetsLoading)
-			return null;
+		if (loading) return null;
+		const { pieces, sections } = settled;
 		return buildPlan(allocation, pieces, sections, techniques, undefined, {
 			presetId: isCustom ? null : presetId,
 			presetName,
 		});
 	}, [
 		allocation,
-		pieces,
-		sections,
+		settled,
 		techniques,
-		piecesLoading,
-		techniquesLoading,
-		sectionsLoading,
-		presetsLoading,
+		loading,
 		isCustom,
 		presetId,
 		presetName,
@@ -123,8 +132,9 @@ export default function SessionSetupScreen() {
 	const optIn = basePlan?.maintenanceOptIn ?? null;
 
 	const plan = useMemo(() => {
-		if (!basePlan) return null;
+		if (!basePlan || !settled) return null;
 		if (!optInAccepted || !optIn) return basePlan;
+		const { pieces, sections } = settled;
 		return buildPlan(allocation, pieces, sections, techniques, undefined, {
 			forcedMaintenancePieceId: optIn.pieceId,
 			presetId: isCustom ? null : presetId,
@@ -135,13 +145,18 @@ export default function SessionSetupScreen() {
 		optInAccepted,
 		optIn,
 		allocation,
-		pieces,
-		sections,
+		settled,
 		techniques,
 		isCustom,
 		presetId,
 		presetName,
 	]);
+
+	const startable =
+		!!plan?.blocks.length &&
+		plan.blocks.every(
+			({ pieceId }) => !pieceId || currentPieces.some((p) => p.id === pieceId),
+		);
 
 	const handleStart = async () => {
 		if (!user || !plan) return;
@@ -168,9 +183,6 @@ export default function SessionSetupScreen() {
 			setStarting(false);
 		}
 	};
-
-	const loading =
-		piecesLoading || sectionsLoading || techniquesLoading || presetsLoading;
 
 	return (
 		<View
@@ -235,7 +247,7 @@ export default function SessionSetupScreen() {
 						mode="contained"
 						onPress={handleStart}
 						loading={starting}
-						disabled={starting || !plan || plan.blocks.length === 0}
+						disabled={starting || !startable}
 					>
 						{t("screen.session.setup.start")}
 					</Button>

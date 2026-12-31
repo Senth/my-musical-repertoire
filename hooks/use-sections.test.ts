@@ -23,10 +23,20 @@ import { useAllSections } from "./use-sections";
 
 describe("useAllSections", () => {
 	let active: Map<string, (snapshot: unknown) => void>;
+	let failures: Map<string, (error: Error) => void>;
 
+	const pathOf = (pieceId: string) =>
+		`users/${mockUid}/pieces/${pieceId}/sections`;
 	const deliver = (pieceId: string, ...labels: string[]) =>
+		deliverFrom(false, pieceId, ...labels);
+	const deliverFrom = (
+		fromCache: boolean,
+		pieceId: string,
+		...labels: string[]
+	) =>
 		act(() =>
-			active.get(`users/${mockUid}/pieces/${pieceId}/sections`)?.({
+			active.get(pathOf(pieceId))?.({
+				metadata: { fromCache },
 				docs: labels.map((label, order) => ({
 					id: label,
 					data: () => ({ label, order, archived: false }),
@@ -49,18 +59,21 @@ describe("useAllSections", () => {
 		jest.clearAllMocks();
 		mockUid = "u1";
 		active = new Map();
-		(onSnapshot as jest.Mock).mockImplementation(([path], onNext) => {
+		failures = new Map();
+		(onSnapshot as jest.Mock).mockImplementation(([path], ...args) => {
+			const [onNext, onError] = args.filter((a) => typeof a === "function");
 			active.set(path, onNext);
+			failures.set(path, onError);
 			return () => active.delete(path);
 		});
 	});
 
 	it("follows the pieces loading flag and settles on an empty list", async () => {
 		const { result, rerender } = await renderSections([], true);
-		expect(result.current).toEqual({ sections: [], loading: true });
+		expect(result.current).toMatchObject({ sections: [], loading: true });
 
 		await rerender({ ids: [], piecesLoading: false });
-		expect(result.current).toEqual({ sections: [], loading: false });
+		expect(result.current).toMatchObject({ sections: [], loading: false });
 		expect(onSnapshot).not.toHaveBeenCalled();
 	});
 
@@ -102,6 +115,41 @@ describe("useAllSections", () => {
 		await rerender({ ids: ["a", "b"], piecesLoading: false });
 		expect(labels(result.current.sections)).toEqual(["a1"]);
 		expect(result.current.loading).toBe(true);
+	});
+
+	it("settles a piece whose watch fails and keeps the other pieces' sections", async () => {
+		const { result } = await renderSections(["a", "b"]);
+		await deliver("a", "a1");
+		expect(result.current.failed).toBe(false);
+
+		await act(() =>
+			failures.get(pathOf("b"))?.(new Error("permission-denied")),
+		);
+		expect(result.current).toMatchObject({
+			loading: false,
+			synced: false,
+			failed: true,
+		});
+		expect(labels(result.current.sections)).toEqual(["a1"]);
+
+		await act(() =>
+			failures.get(pathOf("a"))?.(new Error("permission-denied")),
+		);
+		expect(labels(result.current.sections)).toEqual(["a1"]);
+	});
+
+	it("shows cached sections but is synced only once the server confirms them", async () => {
+		const { result } = await renderSections(["a"]);
+		expect((onSnapshot as jest.Mock).mock.calls[0][1]).toEqual({
+			includeMetadataChanges: true,
+		});
+
+		await deliverFrom(true, "a", "a1");
+		expect(result.current).toMatchObject({ loading: false, synced: false });
+		expect(labels(result.current.sections)).toEqual(["a1"]);
+
+		await deliver("a", "a1");
+		expect(result.current.synced).toBe(true);
 	});
 
 	it("never renders the previous account's sections", async () => {

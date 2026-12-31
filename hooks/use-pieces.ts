@@ -178,9 +178,11 @@ export function useHasAnyPiece(enabled: boolean): boolean | undefined {
 		if (!enabled || !uid) return;
 
 		const ref = collection(db, "users", uid, "pieces");
-		return onSnapshot(query(ref, limit(1)), (snapshot) => {
-			setHasAny(snapshot.size > 0);
-		});
+		return onSnapshot(
+			query(ref, limit(1)),
+			(snapshot) => setHasAny(snapshot.size > 0),
+			() => setHasAny(true),
+		);
 	}, [enabled, uid]);
 
 	return hasAny;
