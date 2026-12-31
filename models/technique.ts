@@ -2,19 +2,10 @@ import type { TimeSignature } from "@/utils/time-signature";
 import type { ByMode, PracticeDrill, TechniqueHandsMode } from "./practice";
 
 export type TechniqueState =
-	| "not_started"
-	| "active"
-	| "maintenance"
-	| "retired";
+	"not_started" | "active" | "maintenance" | "retired";
 
 export type TechniqueType =
-	| "scale"
-	| "arpeggio"
-	| "exercise"
-	| "chord"
-	| "octave"
-	| "trill"
-	| "other";
+	"scale" | "arpeggio" | "exercise" | "chord" | "octave" | "trill" | "other";
 
 export const TECHNIQUE_STATES: TechniqueState[] = [
 	"not_started",

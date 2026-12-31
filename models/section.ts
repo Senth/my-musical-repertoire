@@ -2,10 +2,7 @@ import type { TimeSignature } from "@/utils/time-signature";
 import type { ByMode } from "./practice";
 
 export type SectionState =
-	| "not_started"
-	| "learning"
-	| "stabilizing"
-	| "maintenance";
+	"not_started" | "learning" | "stabilizing" | "maintenance";
 
 export const SECTION_STATES: SectionState[] = [
 	"not_started",
@@ -44,10 +41,7 @@ export interface Section {
 
 /** What caused a state change (or a declined offer). */
 export type StateTransitionTrigger =
-	| "advance-button"
-	| "demote-button"
-	| "state-chip"
-	| "run-through";
+	"advance-button" | "demote-button" | "state-chip" | "run-through";
 
 export type StateTransitionOutcome = "accepted" | "dismissed";
 

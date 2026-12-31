@@ -104,10 +104,7 @@ export function clampLineMinutes(key: PresetLineKey, value: number): number {
 }
 
 export type DefaultPresetKey =
-	| "balanced"
-	| "reading-focused"
-	| "technique-focused"
-	| "repertoire-focused";
+	"balanced" | "reading-focused" | "technique-focused" | "repertoire-focused";
 
 export interface DefaultPresetSeed {
 	key: DefaultPresetKey;

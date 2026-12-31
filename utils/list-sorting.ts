@@ -30,11 +30,7 @@ export type PieceSortKey =
 	| "state";
 
 export type TechniqueSortKey =
-	| "score"
-	| "lastPracticed"
-	| "title"
-	| "type"
-	| "state";
+	"score" | "lastPracticed" | "title" | "type" | "state";
 
 export interface SortOption<K extends string> {
 	key: K;

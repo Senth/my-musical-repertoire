@@ -2,8 +2,7 @@ import type { Piece } from "@/models/piece";
 import type { Section } from "@/models/section";
 
 export type SectionNudge =
-	| { kind: "add"; section?: Section }
-	| { kind: "transition"; section: Section };
+	{ kind: "add"; section?: Section } | { kind: "transition"; section: Section };
 
 /**
  * Whether a learning piece is ready for new material, and which suggestion to

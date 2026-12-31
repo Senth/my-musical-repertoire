@@ -1,11 +1,7 @@
 import type { BlockExecutionState, PlannedBlock } from "@/models/session";
 
 export type CoachSegmentState =
-	| "pending"
-	| "on-time"
-	| "over-run"
-	| "finished-early"
-	| "skipped";
+	"pending" | "on-time" | "over-run" | "finished-early" | "skipped";
 
 export interface CoachSegment {
 	/** Stable, positional identity: a segment IS its block's slot in the session. */
