@@ -69,6 +69,7 @@ export function usePieceScores(
 	const { user } = useAuth();
 	const {
 		sections,
+		readyPieces,
 		loading: sectionsLoading,
 		synced,
 	} = useAllSections(pieces, piecesLoading);
@@ -106,10 +107,18 @@ export function usePieceScores(
 		const now = Date.now();
 		if (!shouldRecomputeScores(cache, pieces, latestPractice, now)) return null;
 		return {
-			scores: scorePieces(pieces, sections, new Date(now)),
+			scores: scorePieces(readyPieces, sections, new Date(now)),
 			computedAt: now,
 		};
-	}, [cacheLoaded, sectionsLoading, cache, pieces, sections, latestPractice]);
+	}, [
+		cacheLoaded,
+		sectionsLoading,
+		cache,
+		pieces,
+		readyPieces,
+		sections,
+		latestPractice,
+	]);
 
 	const persisted = useRef<PieceScoreCache | null>(null);
 	useEffect(() => {
@@ -119,9 +128,12 @@ export function usePieceScores(
 		setCache(fresh);
 	}, [uid, synced, fresh]);
 
-	const active = fresh ?? cache;
+	const scores = useMemo(
+		() => ({ ...cache?.scores, ...fresh?.scores }),
+		[cache, fresh],
+	);
 	return {
-		scores: active?.scores ?? {},
-		ready: cacheLoaded && active !== null,
+		scores,
+		ready: cacheLoaded && (fresh ?? cache) !== null,
 	};
 }

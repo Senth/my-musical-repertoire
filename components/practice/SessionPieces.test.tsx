@@ -63,8 +63,11 @@ jest.mock("@/hooks/use-pieces", () => ({
 	useUpdatePiece: () => ({ updatePiece: jest.fn() }),
 }));
 jest.mock("@/hooks/use-sections", () => ({
-	useAllSections: (pieces: Piece[], loading: boolean) =>
-		mockUseAllSections(pieces, loading),
+	useAllSections: (pieces: Piece[], loading: boolean) => ({
+		readyPieces: pieces,
+		completePieces: pieces,
+		...mockUseAllSections(pieces, loading),
+	}),
 }));
 jest.mock("@/hooks/use-techniques", () => ({
 	useTechniquesByState: () => ({ techniques: [], loading: false }),
@@ -185,14 +188,10 @@ it("loads the summary's pieces and sections for this session only", async () => 
 	);
 });
 
-it("gives no section advice before the sections arrive, or when they cannot be read", async () => {
+it("gives no section advice before the sections arrive, or for an incomplete list", async () => {
 	mockPieces.first = makePiece({ id: "first", title: "Nocturne" });
 	mockSession = sessionOf([maintenance("first")]);
-	mockUseAllSections.mockReturnValue({
-		sections: [],
-		loading: true,
-		failed: false,
-	});
+	mockUseAllSections.mockReturnValue({ sections: [], loading: true });
 	const view = () => (
 		<PaperProvider theme={lightTheme}>
 			<SessionSummaryScreen />
@@ -205,16 +204,14 @@ it("gives no section advice before the sections arrive, or when they cannot be r
 	mockUseAllSections.mockReturnValue({
 		sections: [],
 		loading: false,
-		failed: true,
+		completePieces: [],
 	});
 	await screen.rerender(view());
 	expect(screen.queryByText(/Nocturne/)).toBeNull();
+	expect(screen.queryByRole("progressbar")).toBeNull();
+	expect(screen.getByText("Done")).toBeTruthy();
 
-	mockUseAllSections.mockReturnValue({
-		sections: [],
-		loading: false,
-		failed: false,
-	});
+	mockUseAllSections.mockReturnValue({ sections: [], loading: false });
 	await screen.rerender(view());
 	expect(screen.getByText(/Nocturne/)).toBeTruthy();
 });
@@ -256,4 +253,60 @@ it("keeps the last preview startable while an added piece loads its sections", a
 	await screen.rerender(view());
 	await fireEvent.press(screen.getByText("Start session"));
 	expect(writeActiveSession).not.toHaveBeenCalled();
+});
+
+it("cannot start a plan whose passage was archived while another piece loads", async () => {
+	const planned = makeSection({ id: "s1", pieceId: "first" });
+	mockUsePiecesByState.mockReturnValue({
+		pieces: [mockPieces.first],
+		loading: false,
+	});
+	mockUseAllSections.mockReturnValue({ sections: [planned], loading: false });
+	const view = () => (
+		<PaperProvider theme={lightTheme}>
+			<SessionSetupScreen />
+		</PaperProvider>
+	);
+	const screen = await render(view());
+	const start = () => screen.getByRole("button", { name: "Start session" });
+	expect(start()).toBeEnabled();
+
+	mockUsePiecesByState.mockReturnValue({
+		pieces: [mockPieces.first, mockPieces.second],
+		loading: false,
+	});
+	mockUseAllSections.mockReturnValue({ sections: [], loading: true });
+	await screen.rerender(view());
+	expect(start()).toBeDisabled();
+	await fireEvent.press(start());
+	expect(writeActiveSession).not.toHaveBeenCalled();
+});
+
+it("leaves a piece with unreadable sections out of the plan without calling the library empty", async () => {
+	const pieces = [mockPieces.first, mockPieces.second];
+	const readyPieces = [mockPieces.second];
+	mockUsePiecesByState.mockReturnValue({ pieces, loading: false });
+	mockUseAllSections.mockReturnValue({
+		sections: [],
+		loading: false,
+		readyPieces,
+	});
+	const view = () => (
+		<PaperProvider theme={lightTheme}>
+			<SessionSetupScreen />
+		</PaperProvider>
+	);
+	const screen = await render(view());
+	expect(screen.getByText(/Ballade/)).toBeTruthy();
+	expect(screen.queryByText(/Nocturne/)).toBeNull();
+
+	const none: Piece[] = [];
+	mockUseAllSections.mockReturnValue({
+		sections: [],
+		loading: false,
+		readyPieces: none,
+	});
+	await screen.rerender(view());
+	expect(screen.queryByText(/No pieces or techniques yet/)).toBeNull();
+	expect(screen.getByRole("button", { name: "Start session" })).toBeDisabled();
 });

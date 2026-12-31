@@ -179,11 +179,22 @@ describe("usePieceScores", () => {
 		});
 	});
 
-	it("scores after a failed sections watch without persisting", async () => {
+	it("gives no score to a piece whose sections cannot be read, and persists nothing", async () => {
 		const { result, fail } = await renderScores();
 
 		await fail();
-		expect(result.current.ready).toBe(true);
+		expect(result.current).toEqual({ scores: {}, ready: true });
+		expect(writePieceScores).not.toHaveBeenCalled();
+	});
+
+	it("keeps the cached score of a piece whose sections cannot be read", async () => {
+		const { result, fail } = await renderScores({
+			scores: { a: 7 },
+			computedAt: 0,
+		});
+
+		await fail();
+		expect(result.current.scores).toEqual({ a: 7 });
 		expect(writePieceScores).not.toHaveBeenCalled();
 	});
 });

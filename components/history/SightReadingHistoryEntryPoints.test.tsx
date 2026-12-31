@@ -29,8 +29,9 @@ let mockLoading = false;
 let mockSectionsLoading = false;
 let mockPieces: Piece[] = [];
 let mockPiecesLoading = false;
-let mockAnyPiece: boolean | undefined = false;
-let mockHasPracticedPiece: boolean | undefined = false;
+let mockReadyPieces: Piece[] | undefined;
+let mockAnyPiece: boolean | null | undefined = false;
+let mockHasPracticedPiece: boolean | null | undefined = false;
 const mockHasAnyPiece = jest.fn((enabled: boolean) =>
 	enabled ? mockAnyPiece : undefined,
 );
@@ -74,7 +75,11 @@ jest.mock("@/hooks/use-pieces", () => ({
 	useHasPracticedPiece: () => mockHasPracticedPiece,
 }));
 jest.mock("@/hooks/use-sections", () => ({
-	useAllSections: () => ({ sections: [], loading: mockSectionsLoading }),
+	useAllSections: (pieces: Piece[]) => ({
+		sections: [],
+		readyPieces: mockReadyPieces ?? pieces,
+		loading: mockSectionsLoading,
+	}),
 }));
 jest.mock("@/hooks/use-session-presets", () => ({
 	useSessionPresets: () => ({ presets: [], scratch: null, loading: false }),
@@ -134,6 +139,7 @@ beforeEach(() => {
 	mockLoading = false;
 	mockSectionsLoading = false;
 	mockPieces = [];
+	mockReadyPieces = undefined;
 	mockPiecesLoading = false;
 	mockAnyPiece = false;
 	mockHasPracticedPiece = false;
@@ -352,6 +358,48 @@ it("keeps Overview on screen while the last practiced-state piece goes On hold",
 	mockAnyPiece = true;
 	await screen.rerender(view());
 	expect(screen.getByText("See all pieces")).toBeTruthy();
+});
+
+it("claims neither an empty library nor a filled one when the library checks fail", async () => {
+	mockAnyPiece = null;
+	mockHasPracticedPiece = null;
+	const screen = await render(
+		<PaperProvider theme={lightTheme}>
+			<OverviewScreen />
+		</PaperProvider>,
+	);
+	expect(screen.getByText("See all techniques")).toBeTruthy();
+	expect(screen.queryByText("See all pieces")).toBeNull();
+	expect(
+		screen.queryByText("Start by adding a piece to your repertoire."),
+	).toBeNull();
+});
+
+it("leaves a piece with unreadable sections out of the suggestions, and claims nothing in its place", async () => {
+	const readable = makePiece({ id: "readable", title: "Nocturne" });
+	mockPieces = [makePiece({ id: "unreadable", title: "Invention" }), readable];
+	mockReadyPieces = [readable];
+	const view = () => (
+		<PaperProvider theme={lightTheme}>
+			<OverviewScreen />
+		</PaperProvider>
+	);
+	const screen = await render(view());
+	expect(screen.getByText("Nocturne")).toBeTruthy();
+	expect(screen.queryByText("Invention")).toBeNull();
+
+	const emptyTexts =
+		/Start by adding a piece|practiced all your pieces|pieces are in maintenance/;
+	for (const ready of [
+		[],
+		[makePiece({ id: "readable", lastPracticed: new Date() })],
+		[makePiece({ id: "readable", state: "maintenance" })],
+	]) {
+		mockReadyPieces = ready;
+		await screen.rerender(view());
+		expect(screen.getByText("See all pieces")).toBeTruthy();
+		expect(screen.queryByText(emptyTexts)).toBeNull();
+	}
 });
 
 it("waits for the practiced-piece check", async () => {

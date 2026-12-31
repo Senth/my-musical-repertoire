@@ -46,8 +46,8 @@ export default function SessionSummaryScreen() {
 	const { pieces, loading: piecesLoading } = usePiecesById(practisedIds);
 	const {
 		sections,
+		completePieces,
 		loading: sectionsLoading,
-		failed: sectionsFailed,
 	} = useAllSections(pieces, piecesLoading);
 	const { updatePiece } = useUpdatePiece();
 	const { changeSectionState } = useChangeSectionState();
@@ -85,8 +85,8 @@ export default function SessionSummaryScreen() {
 	};
 
 	const nudges = useMemo(() => {
-		if (sectionsLoading || sectionsFailed) return [];
-		return pieces
+		if (sectionsLoading) return [];
+		return completePieces
 			.map((p) => ({ piece: p, nudge: sectionNudge(p, sections) }))
 			.filter(
 				(
@@ -96,7 +96,7 @@ export default function SessionSummaryScreen() {
 					nudge: NonNullable<ReturnType<typeof sectionNudge>>;
 				} => entry.nudge != null,
 			);
-	}, [pieces, sections, sectionsLoading, sectionsFailed]);
+	}, [completePieces, sections, sectionsLoading]);
 
 	const handleMoveToLearning = async (
 		pieceId: string,

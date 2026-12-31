@@ -52,6 +52,7 @@ describe("useAllSections", () => {
 				),
 			{ initialProps: { ids, piecesLoading } },
 		);
+	const ids = (pieces: { id?: string }[]) => pieces.map(({ id }) => id);
 	const labels = (sections: { label: string }[]) =>
 		sections.map(({ label }) => label);
 
@@ -120,7 +121,6 @@ describe("useAllSections", () => {
 	it("settles a piece whose watch fails and keeps the other pieces' sections", async () => {
 		const { result } = await renderSections(["a", "b"]);
 		await deliver("a", "a1");
-		expect(result.current.failed).toBe(false);
 
 		await act(() =>
 			failures.get(pathOf("b"))?.(new Error("permission-denied")),
@@ -128,14 +128,57 @@ describe("useAllSections", () => {
 		expect(result.current).toMatchObject({
 			loading: false,
 			synced: false,
-			failed: true,
 		});
 		expect(labels(result.current.sections)).toEqual(["a1"]);
+		expect(ids(result.current.readyPieces)).toEqual(["a"]);
 
 		await act(() =>
 			failures.get(pathOf("a"))?.(new Error("permission-denied")),
 		);
 		expect(labels(result.current.sections)).toEqual(["a1"]);
+		expect(ids(result.current.readyPieces)).toEqual(["a"]);
+	});
+
+	it.each([
+		["the server said it has none", false, [], ["a"]],
+		["only an empty cache was read", true, [], []],
+		["cached passages were read", true, ["a1"], ["a"]],
+	])(
+		"after a failed watch, when %s, ready pieces are right",
+		async (_name, fromCache, delivered, ready) => {
+			const { result } = await renderSections(["a"]);
+			await deliverFrom(fromCache, "a", ...delivered);
+			await act(() =>
+				failures.get(pathOf("a"))?.(new Error("permission-denied")),
+			);
+			expect(ids(result.current.readyPieces)).toEqual(ready);
+		},
+	);
+
+	it("counts a cached list as complete only once it holds every section of the piece", async () => {
+		const piece = makePiece({ id: "a", sectionCount: 2 });
+		const pieces = [piece];
+		const { result } = await renderHook(() => useAllSections(pieces, false));
+		expect(result.current.readyPieces).toEqual([]);
+		expect(result.current.completePieces).toEqual([]);
+
+		await deliverFrom(true, "a");
+		expect(result.current.readyPieces).toEqual([piece]);
+		expect(result.current.completePieces).toEqual([]);
+		await deliverFrom(true, "a", "a1");
+		expect(result.current.completePieces).toEqual([]);
+		await deliverFrom(true, "a", "a1", "a2");
+		expect(result.current.completePieces).toEqual([piece]);
+		await deliver("a", "a1");
+		expect(result.current.completePieces).toEqual([piece]);
+	});
+
+	it("never counts an empty cached list as complete", async () => {
+		const { result } = await renderSections(["a"]);
+		await deliverFrom(true, "a");
+		expect(result.current.completePieces).toEqual([]);
+		await deliver("a");
+		expect(ids(result.current.completePieces)).toEqual(["a"]);
 	});
 
 	it("shows cached sections but is synced only once the server confirms them", async () => {

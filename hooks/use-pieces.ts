@@ -168,10 +168,10 @@ export function usePiecesById(ids: readonly string[]) {
 	return usePiecesBy("id", [...new Set(ids)].slice(0, 30));
 }
 
-export function useHasAnyPiece(enabled: boolean): boolean | undefined {
+export function useHasAnyPiece(enabled: boolean): boolean | null | undefined {
 	const { user } = useAuth();
 	const uid = user?.uid;
-	const [hasAny, setHasAny] = useState<boolean>();
+	const [hasAny, setHasAny] = useState<boolean | null>();
 
 	useEffect(() => {
 		setHasAny(undefined);
@@ -181,17 +181,17 @@ export function useHasAnyPiece(enabled: boolean): boolean | undefined {
 		return onSnapshot(
 			query(ref, limit(1)),
 			(snapshot) => setHasAny(snapshot.size > 0),
-			() => setHasAny(true),
+			() => setHasAny(null),
 		);
 	}, [enabled, uid]);
 
 	return hasAny;
 }
 
-export function useHasPracticedPiece(): boolean | undefined {
+export function useHasPracticedPiece(): boolean | null | undefined {
 	const { user } = useAuth();
 	const uid = user?.uid;
-	const [hasPracticed, setHasPracticed] = useState<boolean>();
+	const [hasPracticed, setHasPracticed] = useState<boolean | null>();
 
 	useEffect(() => {
 		setHasPracticed(undefined);
@@ -204,7 +204,7 @@ export function useHasPracticedPiece(): boolean | undefined {
 		return onSnapshot(
 			query(ref, where("lastPracticed", "!=", null), limit(1)),
 			(snapshot) => setHasPracticed(snapshot.size > 0),
-			() => setHasPracticed(false),
+			() => setHasPracticed(null),
 		);
 	}, [uid]);
 

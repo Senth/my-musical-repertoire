@@ -356,14 +356,14 @@ describe("constrained piece readers", () => {
 		expect(unsubscribe).toHaveBeenCalledTimes(1);
 	});
 
-	it("reads a failed existence probe as a library with pieces", async () => {
+	it("reads a failed existence probe as neither a library with pieces nor an empty one", async () => {
 		const { result } = await renderHook(() => useHasAnyPiece(true));
 
 		await act(() => failures[0]?.(new Error("permission-denied")));
-		expect(result.current).toBe(true);
+		expect(result.current).toBeNull();
 	});
 
-	it("probes for any practiced piece and reads a failure as none", async () => {
+	it("probes for any practiced piece and reads a failure as unknown", async () => {
 		const { result, unmount } = await renderHook(() => useHasPracticedPiece());
 
 		expect(listened()).toEqual([
@@ -375,7 +375,7 @@ describe("constrained piece readers", () => {
 		await act(() => listeners[0]({ size: 1 }));
 		expect(result.current).toBe(true);
 		await act(() => failures[0](new Error("permission-denied")));
-		expect(result.current).toBe(false);
+		expect(result.current).toBeNull();
 
 		await unmount();
 		expect(unsubscribe).toHaveBeenCalledTimes(1);

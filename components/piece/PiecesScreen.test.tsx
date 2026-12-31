@@ -113,6 +113,7 @@ it("keeps the list on screen while the last loaded status is swapped for another
 
 it.each([
 	[undefined, null],
+	[null, null],
 	[true, noMatchFilters],
 	[false, noPieces],
 ])(
@@ -131,6 +132,17 @@ it.each([
 		}
 	},
 );
+
+it("keeps loaded pieces, and never spins, when the existence check fails", async () => {
+	mockUsePiecesByState.mockReturnValue({ pieces: [], loading: false });
+	mockUseHasAnyPiece.mockReturnValue(null);
+	const screen = await render(screenUi());
+	expect(screen.queryByRole("progressbar")).toBeNull();
+
+	mockUsePiecesByState.mockReturnValue({ pieces: [nocturne], loading: false });
+	await screen.rerender(screenUi());
+	expect(screen.getByText("Nocturne")).toBeTruthy();
+});
 
 it("keeps its own text for a search with no results", async () => {
 	const screen = await render(screenUi());

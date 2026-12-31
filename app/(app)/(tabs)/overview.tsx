@@ -105,10 +105,11 @@ export default function OverviewScreen() {
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
 	);
 	const hasPracticedTechnique = useHasPracticedTechnique();
-	const { sections, loading: sectionsLoading } = useAllSections(
-		pieces,
-		piecesLoading,
-	);
+	const {
+		sections,
+		readyPieces,
+		loading: sectionsLoading,
+	} = useAllSections(pieces, piecesLoading);
 	const [contentShown, setContentShown] = useState(false);
 	const contentLoading =
 		piecesLoading ||
@@ -170,8 +171,8 @@ export default function OverviewScreen() {
 
 	const now = useMemo(() => new Date(), []);
 	const pieceSuggestions = useMemo(
-		() => suggestPieces(pieces, sections, now),
-		[pieces, sections, now],
+		() => suggestPieces(readyPieces, sections, now),
+		[readyPieces, sections, now],
 	);
 	const techniqueSuggestions = useMemo(
 		() => suggestTechniques(techniques, now),
@@ -226,17 +227,19 @@ export default function OverviewScreen() {
 
 				<Text variant="titleMedium">{t("screen.overview.practiceToday")}</Text>
 
-				{pieceSuggestions.emptyStateKey && !maybeDormantPieces && (
-					<Text
-						variant="bodyLarge"
-						style={{
-							color: theme.colors.onSurfaceVariant,
-							textAlign: "center",
-						}}
-					>
-						{t(pieceSuggestions.emptyStateKey as Parameters<typeof t>[0])}
-					</Text>
-				)}
+				{pieceSuggestions.emptyStateKey &&
+					!maybeDormantPieces &&
+					readyPieces.length === pieces.length && (
+						<Text
+							variant="bodyLarge"
+							style={{
+								color: theme.colors.onSurfaceVariant,
+								textAlign: "center",
+							}}
+						>
+							{t(pieceSuggestions.emptyStateKey as Parameters<typeof t>[0])}
+						</Text>
+					)}
 
 				{pieceSuggestions.suggestions.map((s) => {
 					const isSpan = s.sections.length > 1;

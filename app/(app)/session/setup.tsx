@@ -65,18 +65,26 @@ export default function SessionSetupScreen() {
 	const { pieces: currentPieces, loading: piecesLoading } = usePiecesByState(
 		PRACTICED_PIECE_STATES,
 	);
-	const { sections: currentSections, loading: sectionsLoading } =
-		useAllSections(currentPieces, piecesLoading);
+	const {
+		sections: currentSections,
+		readyPieces,
+		loading: sectionsLoading,
+	} = useAllSections(currentPieces, piecesLoading);
 	const [settled, setSettled] = useState<{
 		pieces: Piece[];
 		sections: Section[];
+		everyPieceReady: boolean;
 	}>();
 	if (
 		!piecesLoading &&
 		!sectionsLoading &&
-		(settled?.pieces !== currentPieces || settled.sections !== currentSections)
+		(settled?.pieces !== readyPieces || settled.sections !== currentSections)
 	) {
-		setSettled({ pieces: currentPieces, sections: currentSections });
+		setSettled({
+			pieces: readyPieces,
+			sections: currentSections,
+			everyPieceReady: readyPieces.length === currentPieces.length,
+		});
 	}
 	const { techniques, loading: techniquesLoading } = useTechniquesByState(
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
@@ -155,11 +163,15 @@ export default function SessionSetupScreen() {
 	const startable =
 		!!plan?.blocks.length &&
 		plan.blocks.every(
-			({ pieceId }) => !pieceId || currentPieces.some((p) => p.id === pieceId),
+			(block) =>
+				(!block.pieceId || currentPieces.some((p) => p.id === block.pieceId)) &&
+				blockSectionIds(block).every((id) =>
+					currentSections.some((s) => s.id === id),
+				),
 		);
 
 	const handleStart = async () => {
-		if (!user || !plan) return;
+		if (!user || !plan || !startable) return;
 		setStarting(true);
 		try {
 			const blockStates: BlockExecutionState[] = plan.blocks.map((_, idx) => ({
@@ -218,7 +230,7 @@ export default function SessionSetupScreen() {
 									block={block}
 								/>
 							))
-						) : (
+						) : settled.everyPieceReady ? (
 							<Card mode="contained">
 								<Card.Content>
 									<Text variant="bodyMedium">
@@ -226,9 +238,13 @@ export default function SessionSetupScreen() {
 									</Text>
 								</Card.Content>
 							</Card>
-						)}
+						) : null}
 						{plan?.omitted
-							?.filter((o) => o.reason === "practiced-today")
+							?.filter(
+								(o) =>
+									o.reason === "practiced-today" &&
+									(settled.everyPieceReady || o.kind === "technique"),
+							)
 							.map((o) => (
 								<OmittedRow key={`omitted:${o.kind}`} slot={o} />
 							))}

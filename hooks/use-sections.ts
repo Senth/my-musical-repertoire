@@ -290,7 +290,7 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 		uid?: string;
 		byPiece: Record<
 			string,
-			{ sections: Section[]; synced: boolean; failed: boolean }
+			{ sections: Section[]; confirmed: boolean; failed: boolean }
 		>;
 	}>({ byPiece: {} });
 
@@ -331,7 +331,7 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 							...prev.byPiece,
 							[pid]: {
 								sections,
-								synced: !snap.metadata.fromCache,
+								confirmed: !snap.metadata.fromCache,
 								failed: false,
 							},
 						},
@@ -344,7 +344,7 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 							...prev.byPiece,
 							[pid]: {
 								sections: prev.byPiece[pid]?.sections ?? [],
-								synced: false,
+								confirmed: prev.byPiece[pid]?.confirmed ?? false,
 								failed: true,
 							},
 						},
@@ -356,14 +356,36 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 		};
 	}, [uid, pieceIds]);
 
-	return useMemo(() => {
+	const { readyPieces, completePieces } = useMemo(() => {
+		const byPiece = snapshot.uid === uid ? snapshot.byPiece : {};
+		return {
+			readyPieces: pieces.filter(({ id }) => {
+				const entry = byPiece[id ?? ""];
+				return (
+					entry &&
+					(!entry.failed || entry.confirmed || entry.sections.length > 0)
+				);
+			}),
+			completePieces: pieces.filter(({ id, sectionCount }) => {
+				const entry = byPiece[id ?? ""];
+				return (
+					entry &&
+					(entry.confirmed ||
+						entry.sections.length >= Math.max(1, sectionCount ?? 0))
+				);
+			}),
+		};
+	}, [uid, pieces, snapshot]);
+
+	const all = useMemo(() => {
 		const ids = uid && pieceIds ? pieceIds.split(",") : [];
 		const byPiece = snapshot.uid === uid ? snapshot.byPiece : {};
 		return {
 			sections: ids.flatMap((id) => byPiece[id]?.sections ?? []),
 			loading: piecesLoading || ids.some((id) => !byPiece[id]),
-			synced: ids.every((id) => byPiece[id]?.synced),
-			failed: ids.some((id) => byPiece[id]?.failed),
+			synced: ids.every((id) => byPiece[id]?.confirmed && !byPiece[id].failed),
 		};
 	}, [uid, pieceIds, piecesLoading, snapshot]);
+
+	return { ...all, readyPieces, completePieces };
 }

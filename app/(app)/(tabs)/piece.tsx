@@ -445,7 +445,7 @@ export default function PiecesScreen() {
 	const libraryEmpty = !hiddenBySearch && hasAnyPiece === false;
 
 	const emptyState =
-		!hiddenBySearch && hasAnyPiece === undefined ? null : (
+		!hiddenBySearch && hasAnyPiece == null ? null : (
 			<View
 				style={{
 					flex: 1,
