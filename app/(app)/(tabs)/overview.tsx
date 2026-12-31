@@ -93,7 +93,12 @@ export default function OverviewScreen() {
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
 	);
 	const hasPracticedTechnique = useHasPracticedTechnique();
-	const { sections, loading: sectionsLoading } = useAllSections();
+	const { sections, loading: sectionsLoading } = useAllSections(
+		pieces,
+		piecesLoading,
+	);
+	const [sectionsShown, setSectionsShown] = useState(false);
+	if (!sectionsLoading && !sectionsShown) setSectionsShown(true);
 	const tabBarHeight = useBottomTabBarHeight();
 	const fabStyle = useFabStyleTabs();
 	const fabVisible = useFabVisible();
@@ -172,7 +177,7 @@ export default function OverviewScreen() {
 	if (
 		piecesLoading ||
 		techniquesLoading ||
-		sectionsLoading ||
+		(sectionsLoading && !sectionsShown) ||
 		hasPracticedTechnique === undefined
 	) {
 		return <LoadingScreen />;

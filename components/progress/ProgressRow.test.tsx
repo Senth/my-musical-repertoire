@@ -16,6 +16,7 @@ let mockPieces: Piece[];
 let mockSections: Section[];
 let mockTechniques: TechniqueItem[];
 let mockLoading = false;
+let mockSectionsLoading = false;
 let mockBaselines: Record<
 	string,
 	Partial<Record<"LH" | "RH" | "HT", number>>
@@ -37,7 +38,10 @@ jest.mock("@/hooks/use-pieces", () => ({
 	usePieces: () => ({ pieces: mockPieces, loading: mockLoading }),
 }));
 jest.mock("@/hooks/use-sections", () => ({
-	useAllSections: () => ({ sections: mockSections, loading: false }),
+	useAllSections: () => ({
+		sections: mockSections,
+		loading: mockSectionsLoading,
+	}),
 }));
 jest.mock("@/hooks/use-techniques", () => ({
 	useTechniquesByState: () => ({ techniques: mockTechniques, loading: false }),
@@ -52,6 +56,7 @@ beforeEach(() => {
 		.spyOn(Animated, "timing")
 		.mockReturnValue({ start: jest.fn(), stop: jest.fn(), reset: jest.fn() });
 	mockLoading = false;
+	mockSectionsLoading = false;
 	mockBaselines = {};
 	mockMovedError = null;
 	mockPieces = [
@@ -137,6 +142,25 @@ it("still offers expansion when every qualifying passage is at target", async ()
 		screen.getByRole("button", { name: "At target in every hand: 1 passage" }),
 	);
 	expect(screen.getByRole("link", { name: /^C major scale\./ })).toBeTruthy();
+});
+
+it("waits for the first sections, then keeps the rows while a new piece loads its own", async () => {
+	mockSectionsLoading = true;
+	const view = () => (
+		<PaperProvider theme={lightTheme}>
+			<ProgressScreen />
+		</PaperProvider>
+	);
+	const screen = await render(view());
+	expect(screen.queryByRole("link", { name: /^Exposition\./ })).toBeNull();
+
+	mockSectionsLoading = false;
+	await screen.rerender(view());
+	expect(screen.getByRole("link", { name: /^Exposition\./ })).toBeTruthy();
+
+	mockSectionsLoading = true;
+	await screen.rerender(view());
+	expect(screen.getByRole("link", { name: /^Exposition\./ })).toBeTruthy();
 });
 
 it("hides the at-target toggle when no passage is at target", async () => {

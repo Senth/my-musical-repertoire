@@ -38,8 +38,8 @@ export default function SessionSummaryScreen() {
 	const router = useRouter();
 	const { user } = useAuth();
 	const { session, loaded } = useActiveSession(user);
-	const { pieces } = usePieces();
-	const { sections } = useAllSections();
+	const { pieces, loading: piecesLoading } = usePieces();
+	const { sections } = useAllSections(pieces, piecesLoading);
 	const { updatePiece } = useUpdatePiece();
 	const { changeSectionState } = useChangeSectionState();
 	const [busyPieceId, setBusyPieceId] = useState<string | null>(null);

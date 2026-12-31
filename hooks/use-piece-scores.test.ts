@@ -1,27 +1,29 @@
 jest.mock("@/config/firebase", () => ({ db: {}, auth: {} }));
+const mockUser = { uid: "u1" };
 jest.mock("@/contexts/AuthContext", () => ({
-	useAuth: () => ({ user: null }),
+	useAuth: () => ({ user: mockUser }),
 }));
 jest.mock("firebase/firestore", () => ({
-	collection: jest.fn(),
-	doc: jest.fn(),
-	getDocs: jest.fn(),
-	increment: jest.fn(),
+	collection: jest.fn((_db, ...path: string[]) => path.join("/")),
 	onSnapshot: jest.fn(),
 	orderBy: jest.fn(),
-	query: jest.fn(),
-	serverTimestamp: jest.fn(),
-	updateDoc: jest.fn(),
+	query: jest.fn((...parts: unknown[]) => parts),
 	where: jest.fn(),
-	writeBatch: jest.fn(),
-	addDoc: jest.fn(),
-	deleteDoc: jest.fn(),
+}));
+jest.mock("@/utils/session-storage", () => ({
+	readPieceScores: jest.fn(),
+	writePieceScores: jest.fn(),
 }));
 
+import { act, renderHook } from "@testing-library/react-native";
+import { onSnapshot } from "firebase/firestore";
+import type { Piece } from "@/models/piece";
+import { readPieceScores, writePieceScores } from "@/utils/session-storage";
 import { makePiece } from "@/utils/test-factories";
 import {
 	PIECE_SCORE_MAX_AGE_MS,
 	shouldRecomputeScores,
+	usePieceScores,
 } from "./use-piece-scores";
 
 const NOW = new Date("2026-06-01T12:00:00Z").getTime();
@@ -73,5 +75,44 @@ describe("shouldRecomputeScores", () => {
 	it("does not recompute for a legitimately zero score", () => {
 		const zeroed = { scores: { p1: 0 }, computedAt: NOW - 60_000 };
 		expect(shouldRecomputeScores(zeroed, pieces, 0, NOW)).toBe(false);
+	});
+});
+
+describe("usePieceScores", () => {
+	it("caches no score before the pieces and every section list have arrived", async () => {
+		const listeners = new Map<string, (snapshot: unknown) => void>();
+		(onSnapshot as jest.Mock).mockImplementation(([path], onNext) => {
+			listeners.set(path, onNext);
+			return () => listeners.delete(path);
+		});
+		(readPieceScores as jest.Mock).mockResolvedValue(null);
+		const pieces = [makePiece({ id: "a" }), makePiece({ id: "b" })];
+		const { result, rerender } = await renderHook(
+			(props: { pieces: Piece[]; loading: boolean }) =>
+				usePieceScores(props.pieces, props.loading),
+			{ initialProps: { pieces: [] as Piece[], loading: true } },
+		);
+		expect(writePieceScores).not.toHaveBeenCalled();
+
+		await rerender({ pieces, loading: false });
+		expect([...listeners.keys()]).toEqual([
+			"users/u1/pieces/a/sections",
+			"users/u1/pieces/b/sections",
+		]);
+		await act(() =>
+			listeners.get("users/u1/pieces/a/sections")?.({ docs: [] }),
+		);
+		expect(writePieceScores).not.toHaveBeenCalled();
+		expect(result.current).toEqual({ scores: {}, ready: false });
+
+		await act(() =>
+			listeners.get("users/u1/pieces/b/sections")?.({ docs: [] }),
+		);
+		expect(writePieceScores).toHaveBeenCalledTimes(1);
+		expect(writePieceScores).toHaveBeenCalledWith("u1", {
+			scores: { a: expect.any(Number), b: expect.any(Number) },
+			computedAt: expect.any(Number),
+		});
+		expect(result.current.ready).toBe(true);
 	});
 });

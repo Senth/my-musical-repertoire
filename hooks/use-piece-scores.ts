@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePieces } from "@/hooks/use-pieces";
 import { useAllSections } from "@/hooks/use-sections";
 import type { Piece } from "@/models/piece";
 import type { Section } from "@/models/section";
@@ -63,10 +62,15 @@ export interface PieceScores {
  * pieces. Paints from the persisted cache on a cold open and re-scores once the
  * section listeners deliver.
  */
-export function usePieceScores(): PieceScores {
+export function usePieceScores(
+	pieces: Piece[],
+	piecesLoading: boolean,
+): PieceScores {
 	const { user } = useAuth();
-	const { pieces } = usePieces();
-	const { sections, loading: sectionsLoading } = useAllSections();
+	const { sections, loading: sectionsLoading } = useAllSections(
+		pieces,
+		piecesLoading,
+	);
 	const [cache, setCache] = useState<PieceScoreCache | null>(null);
 	const [cacheLoaded, setCacheLoaded] = useState(false);
 	const uid = user?.uid ?? null;

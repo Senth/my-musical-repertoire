@@ -88,7 +88,7 @@ export default function PiecesScreen() {
 	const router = useRouter();
 	const navigation = useNavigation();
 	const { pieces, loading } = usePieces();
-	const { scores } = usePieceScores();
+	const { scores } = usePieceScores(pieces, loading);
 	const { deletePiece } = useDeletePiece();
 	const fabStyle = useFabStyleTabs();
 	const fabVisible = useFabVisible();

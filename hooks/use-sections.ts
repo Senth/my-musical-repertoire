@@ -14,7 +14,7 @@ import {
 import { useEffect, useMemo, useState } from "react";
 import { db } from "@/config/firebase";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePieces } from "@/hooks/use-pieces";
+import type { Piece } from "@/models/piece";
 import type { Section, SectionState } from "@/models/section";
 import { awaitWrite } from "@/utils/firestore-write";
 import { byModeFromFirestore } from "@/utils/practice-modes";
@@ -283,13 +283,13 @@ export function useReorderSections() {
 	return { reorderSections };
 }
 
-export function useAllSections() {
+export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 	const { user } = useAuth();
-	const { pieces } = usePieces();
-	const [sectionsByPiece, setSectionsByPiece] = useState<
-		Record<string, Section[]>
-	>({});
-	const [loading, setLoading] = useState(true);
+	const uid = user?.uid;
+	const [snapshot, setSnapshot] = useState<{
+		uid?: string;
+		byPiece: Record<string, Section[]>;
+	}>({ byPiece: {} });
 
 	const pieceIds = pieces
 		.map((p) => p.id)
@@ -298,45 +298,47 @@ export function useAllSections() {
 		.join(",");
 
 	useEffect(() => {
-		if (!user) {
-			setSectionsByPiece({});
-			setLoading(false);
-			return;
-		}
-		const ids = pieceIds ? pieceIds.split(",") : [];
-		if (ids.length === 0) {
-			setSectionsByPiece({});
-			setLoading(false);
-			return;
-		}
-		const unsubs: Array<() => void> = [];
-		const seen = new Set<string>();
-		for (const pid of ids) {
-			const q = query(
-				sectionsRef(user.uid, pid),
-				where("archived", "==", false),
-				orderBy("order", "asc"),
-			);
-			const unsub = onSnapshot(q, (snap) => {
-				const arr = snap.docs.map((d) =>
-					fromFirestore(d.id, d.data() as FirestoreSection, pid, user.uid),
-				);
-				setSectionsByPiece((prev) => ({ ...prev, [pid]: arr }));
-				seen.add(pid);
-				if (seen.size === ids.length) {
-					setLoading(false);
-				}
-			});
-			unsubs.push(unsub);
-		}
-		return () => {
-			for (const u of unsubs) u();
-		};
-	}, [user, pieceIds]);
+		const ids = uid && pieceIds ? pieceIds.split(",") : [];
+		setSnapshot((prev) => ({
+			uid,
+			byPiece:
+				prev.uid === uid
+					? Object.fromEntries(
+							Object.entries(prev.byPiece).filter(([id]) => ids.includes(id)),
+						)
+					: {},
+		}));
+		if (!uid) return;
 
-	const sections = useMemo(
-		() => Object.values(sectionsByPiece).flat(),
-		[sectionsByPiece],
-	);
-	return { sections, loading };
+		const unsubs = ids.map((pid) =>
+			onSnapshot(
+				query(
+					sectionsRef(uid, pid),
+					where("archived", "==", false),
+					orderBy("order", "asc"),
+				),
+				(snap) => {
+					const sections = snap.docs.map((d) =>
+						fromFirestore(d.id, d.data() as FirestoreSection, pid, uid),
+					);
+					setSnapshot((prev) => ({
+						uid,
+						byPiece: { ...prev.byPiece, [pid]: sections },
+					}));
+				},
+			),
+		);
+		return () => {
+			for (const unsub of unsubs) unsub();
+		};
+	}, [uid, pieceIds]);
+
+	return useMemo(() => {
+		const ids = uid && pieceIds ? pieceIds.split(",") : [];
+		const byPiece = snapshot.uid === uid ? snapshot.byPiece : {};
+		return {
+			sections: ids.flatMap((id) => byPiece[id] ?? []),
+			loading: piecesLoading || ids.some((id) => !byPiece[id]),
+		};
+	}, [uid, pieceIds, piecesLoading, snapshot]);
 }

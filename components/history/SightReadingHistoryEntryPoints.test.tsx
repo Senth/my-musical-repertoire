@@ -24,6 +24,7 @@ let mockCompact = true;
 let mockTechniques: TechniqueItem[] = [];
 let mockFilters: TechniqueFilters | undefined;
 let mockLoading = false;
+let mockSectionsLoading = false;
 let mockHasAny: boolean | undefined = true;
 let mockHasPracticedTechnique: boolean | undefined = false;
 let mockInstallPromptAvailable = false;
@@ -61,7 +62,7 @@ jest.mock("@/hooks/use-pieces", () => ({
 	usePieces: () => ({ pieces: [], loading: false }),
 }));
 jest.mock("@/hooks/use-sections", () => ({
-	useAllSections: () => ({ sections: [], loading: false }),
+	useAllSections: () => ({ sections: [], loading: mockSectionsLoading }),
 }));
 jest.mock("@/hooks/use-session-presets", () => ({
 	useSessionPresets: () => ({ presets: [], scratch: null, loading: false }),
@@ -119,6 +120,7 @@ beforeEach(() => {
 	mockCompact = true;
 	mockFilters = undefined;
 	mockLoading = false;
+	mockSectionsLoading = false;
 	mockHasAny = true;
 	mockHasPracticedTechnique = false;
 	mockInstallPromptAvailable = false;
@@ -256,6 +258,25 @@ it.each([lightTheme, darkTheme])(
 		expect(mockBack).toHaveBeenCalledTimes(1);
 	},
 );
+
+it("keeps Overview content while a new piece loads its sections", async () => {
+	mockSectionsLoading = true;
+	const view = () => (
+		<PaperProvider theme={lightTheme}>
+			<OverviewScreen />
+		</PaperProvider>
+	);
+	const screen = await render(view());
+	expect(screen.queryByText("See all techniques")).toBeNull();
+
+	mockSectionsLoading = false;
+	await screen.rerender(view());
+	expect(screen.getByText("See all techniques")).toBeTruthy();
+
+	mockSectionsLoading = true;
+	await screen.rerender(view());
+	expect(screen.getByText("See all techniques")).toBeTruthy();
+});
 
 it("preserves install eligibility when only a retired technique was practiced", async () => {
 	mockTechniques = [];

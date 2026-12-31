@@ -26,7 +26,12 @@ export default function ProgressScreen() {
 	const theme = useAppTheme();
 	const router = useRouter();
 	const { pieces, loading: piecesLoading } = usePieces();
-	const { sections, loading: sectionsLoading } = useAllSections();
+	const { sections, loading: sectionsLoading } = useAllSections(
+		pieces,
+		piecesLoading,
+	);
+	const [sectionsShown, setSectionsShown] = useState(false);
+	if (!sectionsLoading && !sectionsShown) setSectionsShown(true);
 	const { techniques, loading: techniquesLoading } = useTechniquesByState(
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
 	);
@@ -40,7 +45,8 @@ export default function ProgressScreen() {
 		}
 		return buildProgressRows({ pieces, sectionsByPiece, techniques });
 	}, [pieces, sections, techniques]);
-	const loading = piecesLoading || sectionsLoading || techniquesLoading;
+	const loading =
+		piecesLoading || (sectionsLoading && !sectionsShown) || techniquesLoading;
 	const renderedRows = useMemo(
 		() => (loading ? [] : expanded ? [...rows, ...atTarget] : rows),
 		[loading, expanded, rows, atTarget],

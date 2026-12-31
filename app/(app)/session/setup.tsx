@@ -61,7 +61,10 @@ export default function SessionSetupScreen() {
 	const isCustom = presetId === SCRATCH_PRESET_ID;
 
 	const { pieces, loading: piecesLoading } = usePieces();
-	const { sections, loading: sectionsLoading } = useAllSections();
+	const { sections, loading: sectionsLoading } = useAllSections(
+		pieces,
+		piecesLoading,
+	);
 	const { techniques, loading: techniquesLoading } = useTechniquesByState(
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
 	);
