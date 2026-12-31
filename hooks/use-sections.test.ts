@@ -173,6 +173,26 @@ describe("useAllSections", () => {
 		expect(result.current.completePieces).toEqual([piece]);
 	});
 
+	it("has read every section only when no piece is pending, failed or short of its count", async () => {
+		const pieces = [
+			makePiece({ id: "a", sectionCount: 1 }),
+			makePiece({ id: "b", state: "maintenance" }),
+		];
+		const { result } = await renderHook(() => useAllSections(pieces, false));
+		await deliverFrom(true, "b");
+		expect(result.current.sectionsRead).toBe(false);
+		await deliverFrom(true, "a");
+		expect(result.current.sectionsRead).toBe(false);
+		await deliverFrom(true, "a", "a1");
+		expect(result.current.sectionsRead).toBe(true);
+		await deliver("a");
+		expect(result.current.sectionsRead).toBe(true);
+		await act(() =>
+			failures.get(pathOf("b"))?.(new Error("permission-denied")),
+		);
+		expect(result.current.sectionsRead).toBe(false);
+	});
+
 	it("never counts an empty cached list as complete", async () => {
 		const { result } = await renderSections(["a"]);
 		await deliverFrom(true, "a");

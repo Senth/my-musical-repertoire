@@ -66,6 +66,7 @@ jest.mock("@/hooks/use-sections", () => ({
 	useAllSections: (pieces: Piece[], loading: boolean) => ({
 		plannablePieces: pieces,
 		completePieces: pieces,
+		sectionsRead: true,
 		...mockUseAllSections(pieces, loading),
 	}),
 }));
@@ -237,6 +238,7 @@ it("keeps the last preview startable while an added piece loads its sections", a
 		sections,
 		loading: true,
 		plannablePieces: first,
+		sectionsRead: false,
 	});
 	await screen.rerender(view());
 	expect(screen.getByText(/Nocturne/)).toBeTruthy();
@@ -258,6 +260,7 @@ it("keeps the last preview startable while an added piece loads its sections", a
 		sections: [],
 		loading: true,
 		plannablePieces: [],
+		sectionsRead: false,
 	});
 	await screen.rerender(view());
 	await fireEvent.press(screen.getByText("Start session"));
@@ -289,6 +292,7 @@ it("replans from what is readable now while another piece loads", async () => {
 		sections: [passage],
 		loading: true,
 		plannablePieces: first,
+		sectionsRead: false,
 	});
 	await screen.rerender(view());
 	await fireEvent.press(start());
@@ -298,6 +302,7 @@ it("replans from what is readable now while another piece loads", async () => {
 		sections: [],
 		loading: true,
 		plannablePieces: first,
+		sectionsRead: false,
 	});
 	await screen.rerender(view());
 	await fireEvent.press(start());
@@ -308,6 +313,7 @@ it("replans from what is readable now while another piece loads", async () => {
 		sections: [],
 		loading: true,
 		plannablePieces: none,
+		sectionsRead: false,
 	});
 	await screen.rerender(view());
 	expect(screen.queryByText(/Nocturne/)).toBeNull();
@@ -325,6 +331,7 @@ it("leaves a piece with unreadable sections out of the plan without calling the 
 		sections: [],
 		loading: false,
 		plannablePieces,
+		sectionsRead: false,
 	});
 	const view = () => (
 		<PaperProvider theme={lightTheme}>
@@ -340,6 +347,7 @@ it("leaves a piece with unreadable sections out of the plan without calling the 
 		sections: [],
 		loading: false,
 		plannablePieces: none,
+		sectionsRead: false,
 	});
 	await screen.rerender(view());
 	expect(screen.queryByText(/No pieces or techniques yet/)).toBeNull();

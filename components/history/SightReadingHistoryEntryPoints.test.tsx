@@ -97,6 +97,7 @@ jest.mock("@/hooks/use-sections", () => ({
 			: {
 					sections: [],
 					plannablePieces: mockPlannablePieces ?? pieces,
+					sectionsRead: !mockPlannablePieces,
 					loading: mockSectionsLoading,
 				},
 }));
@@ -439,6 +440,7 @@ it("suggests a due run-through when the only piece's sections cannot be read", a
 		</PaperProvider>,
 	);
 	expect(screen.getByText("Invention")).toBeTruthy();
+	expect(screen.queryByText(/pieces are in maintenance/)).toBeNull();
 });
 
 it("waits for the practiced-piece check", async () => {

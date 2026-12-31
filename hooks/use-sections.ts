@@ -372,6 +372,13 @@ export function useAllSections(pieces: Piece[], piecesLoading: boolean) {
 		const byPiece = snapshot.uid === uid ? snapshot.byPiece : {};
 		return {
 			readyPieces: pieces.filter(({ id }) => byPiece[id ?? ""]?.sections),
+			sectionsRead: pieces.every(({ id, sectionCount }) => {
+				const entry = byPiece[id ?? ""];
+				return (
+					entry?.sections &&
+					(entry.confirmed || entry.sections.length >= (sectionCount ?? 0))
+				);
+			}),
 			plannablePieces: pieces.filter(({ id, state }) => {
 				const entry = byPiece[id ?? ""];
 				return (

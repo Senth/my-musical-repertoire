@@ -66,9 +66,9 @@ export default function SessionSetupScreen() {
 	const {
 		sections,
 		plannablePieces,
+		sectionsRead,
 		loading: sectionsLoading,
 	} = useAllSections(pieces, piecesLoading);
-	const everyPiecePlannable = plannablePieces.length === pieces.length;
 	const [contentShown, setContentShown] = useState(false);
 	if (!sectionsLoading && !contentShown) setContentShown(true);
 	const { techniques, loading: techniquesLoading } = useTechniquesByState(
@@ -80,7 +80,9 @@ export default function SessionSetupScreen() {
 
 	const [starting, setStarting] = useState<boolean>(false);
 	// Screen state only — deciding fresh each session is the point.
-	const [optInAccepted, setOptInAccepted] = useState<boolean>(false);
+	const [acceptedOffer, setAcceptedOffer] = useState<MaintenanceOptIn | null>(
+		null,
+	);
 
 	const preset = useMemo(
 		() =>
@@ -126,10 +128,14 @@ export default function SessionSetupScreen() {
 	// different one, so the tick never carries over.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: resets on re-plan
 	useEffect(() => {
-		setOptInAccepted(false);
+		setAcceptedOffer(null);
 	}, [allocation]);
 
 	const optIn = basePlan?.maintenanceOptIn ?? null;
+	const optInAccepted =
+		!!optIn &&
+		acceptedOffer?.pieceId === optIn.pieceId &&
+		acceptedOffer.extraMinutes === optIn.extraMinutes;
 
 	const plan = useMemo(() => {
 		if (!basePlan) return null;
@@ -219,7 +225,7 @@ export default function SessionSetupScreen() {
 									block={block}
 								/>
 							))
-						) : everyPiecePlannable ? (
+						) : sectionsRead ? (
 							<Card mode="contained">
 								<Card.Content>
 									<Text variant="bodyMedium">
@@ -229,11 +235,7 @@ export default function SessionSetupScreen() {
 							</Card>
 						) : null}
 						{plan?.omitted
-							?.filter(
-								(o) =>
-									o.reason === "practiced-today" &&
-									(everyPiecePlannable || o.kind === "technique"),
-							)
+							?.filter((o) => sectionsRead && o.reason === "practiced-today")
 							.map((o) => (
 								<OmittedRow key={`omitted:${o.kind}`} slot={o} />
 							))}
@@ -244,7 +246,7 @@ export default function SessionSetupScreen() {
 						<OptInRow
 							optIn={optIn}
 							checked={optInAccepted}
-							onToggle={() => setOptInAccepted((v) => !v)}
+							onToggle={() => setAcceptedOffer(optInAccepted ? null : optIn)}
 						/>
 					) : null}
 

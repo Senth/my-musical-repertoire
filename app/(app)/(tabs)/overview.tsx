@@ -108,6 +108,7 @@ export default function OverviewScreen() {
 	const {
 		sections,
 		plannablePieces,
+		sectionsRead,
 		loading: sectionsLoading,
 	} = useAllSections(pieces, piecesLoading);
 	const [contentShown, setContentShown] = useState(false);
@@ -229,7 +230,7 @@ export default function OverviewScreen() {
 
 				{pieceSuggestions.emptyStateKey &&
 					!maybeDormantPieces &&
-					plannablePieces.length === pieces.length && (
+					sectionsRead && (
 						<Text
 							variant="bodyLarge"
 							style={{
