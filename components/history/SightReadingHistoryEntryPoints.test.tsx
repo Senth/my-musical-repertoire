@@ -1,4 +1,4 @@
-import { fireEvent, render, waitFor } from "@testing-library/react-native";
+import { act, fireEvent, render, waitFor } from "@testing-library/react-native";
 import { onSnapshot } from "firebase/firestore";
 import { PaperProvider } from "react-native-paper";
 import "@/i18n";
@@ -26,6 +26,7 @@ const mockSetOptions = jest.fn();
 const mockUser = { uid: "u" };
 let mockSectionsUnreadable = false;
 let mockCompact = true;
+let mockFabVisible = false;
 let mockTechniques: TechniqueItem[] = [];
 let mockFilters: TechniqueFilters | undefined;
 let mockLoading = false;
@@ -114,7 +115,9 @@ jest.mock("@/hooks/use-install-prompt", () => ({
 		standalone: false,
 	}),
 }));
-jest.mock("@/hooks/use-fab-visible", () => ({ useFabVisible: () => false }));
+jest.mock("@/hooks/use-fab-visible", () => ({
+	useFabVisible: () => mockFabVisible,
+}));
 jest.mock("@/hooks/use-fab-style", () => ({ useFabStyleTabs: () => ({}) }));
 jest.mock("@/hooks/use-is-compact", () => ({
 	useIsCompact: () => mockCompact,
@@ -156,6 +159,7 @@ beforeEach(() => {
 	jest.clearAllMocks();
 	mockSectionsUnreadable = false;
 	mockCompact = true;
+	mockFabVisible = false;
 	mockFilters = undefined;
 	mockLoading = false;
 	mockSectionsLoading = false;
@@ -271,6 +275,22 @@ it("keeps settled technique rows through Status changes and waits for the empty-
 	mockHasAny = false;
 	await screen.rerender(view());
 	expect(screen.getByRole("button", { name: "Add technique" })).toBeTruthy();
+});
+
+it("hides the Add technique button while Filters is open", async () => {
+	mockFabVisible = true;
+	const screen = await render(
+		<PaperProvider theme={lightTheme}>
+			<TechniquesScreen />
+		</PaperProvider>,
+	);
+	const addTechnique = { name: "Add technique" };
+	expect(screen.getAllByRole("button", addTechnique)).not.toHaveLength(0);
+
+	await act(async () =>
+		mockSetOptions.mock.lastCall[0].headerRight().props.onOpenFilter(),
+	);
+	expect(screen.queryAllByRole("button", addTechnique)).toHaveLength(0);
 });
 
 it.each([lightTheme, darkTheme])(

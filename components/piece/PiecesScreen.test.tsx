@@ -1,4 +1,4 @@
-import { fireEvent, render } from "@testing-library/react-native";
+import { act, fireEvent, render } from "@testing-library/react-native";
 import { PaperProvider } from "react-native-paper";
 import PiecesScreen from "@/app/(app)/(tabs)/piece";
 import i18n from "@/i18n";
@@ -15,10 +15,12 @@ import { makePiece } from "@/utils/test-factories";
 const mockUsePiecesByState = jest.fn();
 const mockUseHasAnyPiece = jest.fn();
 const mockUsePieceScores = jest.fn();
+const mockSetOptions = jest.fn();
+let mockFabVisible = false;
 let mockPrefs: typeof DEFAULT_PIECE_LIST_PREFS;
 
 jest.mock("expo-router", () => ({
-	useNavigation: () => ({ setOptions: jest.fn() }),
+	useNavigation: () => ({ setOptions: mockSetOptions }),
 	useRouter: () => ({ push: jest.fn() }),
 }));
 jest.mock("@/hooks/use-pieces", () => ({
@@ -38,7 +40,9 @@ jest.mock("@/hooks/use-list-prefs", () => ({
 	}),
 }));
 jest.mock("@/hooks/use-fab-style", () => ({ useFabStyleTabs: () => ({}) }));
-jest.mock("@/hooks/use-fab-visible", () => ({ useFabVisible: () => false }));
+jest.mock("@/hooks/use-fab-visible", () => ({
+	useFabVisible: () => mockFabVisible,
+}));
 jest.mock("@/hooks/use-is-compact", () => ({ useIsCompact: () => false }));
 jest.mock("@/components/ui/FilterSheet", () => ({ FilterSheet: () => null }));
 jest.mock("@/components/ui/SortMenu", () => ({ SortMenu: () => null }));
@@ -65,6 +69,7 @@ const setFilters = (filters: Partial<PieceFilters>) => {
 
 beforeEach(() => {
 	jest.clearAllMocks();
+	mockFabVisible = false;
 	setFilters({ states: UNSHELVED_PIECE_STATES });
 	mockUsePiecesByState.mockReturnValue({ pieces: [nocturne], loading: false });
 	mockUseHasAnyPiece.mockReturnValue(undefined);
@@ -184,4 +189,16 @@ it("needs no existence check when the loaded pieces are only filtered out", asyn
 	const screen = await render(screenUi());
 	expect(screen.getByText(noMatchFilters)).toBeTruthy();
 	expect(mockUseHasAnyPiece).not.toHaveBeenCalledWith(true);
+});
+
+it("hides the Add piece button while Filters is open", async () => {
+	mockFabVisible = true;
+	const screen = await render(screenUi());
+	const addPiece = { name: i18n.t("a11y.fab.addPiece") };
+	expect(screen.getByRole("button", addPiece)).toBeTruthy();
+
+	await act(async () =>
+		mockSetOptions.mock.lastCall[0].headerRight().props.onOpenFilter(),
+	);
+	expect(screen.queryByRole("button", addPiece)).toBeNull();
 });

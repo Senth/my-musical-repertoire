@@ -659,7 +659,7 @@ export default function PiecesScreen() {
 				{deleteError ?? ""}
 			</Snackbar>
 
-			{fabVisible && (
+			{fabVisible && !filterOpen && (
 				<Portal>
 					<FAB
 						icon="plus"
