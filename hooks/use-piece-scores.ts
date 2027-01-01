@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePieces } from "@/hooks/use-pieces";
 import { useAllSections } from "@/hooks/use-sections";
 import type { Piece } from "@/models/piece";
 import type { Section } from "@/models/section";
@@ -63,10 +62,17 @@ export interface PieceScores {
  * pieces. Paints from the persisted cache on a cold open and re-scores once the
  * section listeners deliver.
  */
-export function usePieceScores(): PieceScores {
+export function usePieceScores(
+	pieces: Piece[],
+	piecesLoading: boolean,
+): PieceScores {
 	const { user } = useAuth();
-	const { pieces } = usePieces();
-	const { sections, loading: sectionsLoading } = useAllSections();
+	const {
+		sections,
+		readyPieces,
+		loading: sectionsLoading,
+		synced,
+	} = useAllSections(pieces, piecesLoading);
 	const [cache, setCache] = useState<PieceScoreCache | null>(null);
 	const [cacheLoaded, setCacheLoaded] = useState(false);
 	const uid = user?.uid ?? null;
@@ -101,22 +107,33 @@ export function usePieceScores(): PieceScores {
 		const now = Date.now();
 		if (!shouldRecomputeScores(cache, pieces, latestPractice, now)) return null;
 		return {
-			scores: scorePieces(pieces, sections, new Date(now)),
+			scores: scorePieces(readyPieces, sections, new Date(now)),
 			computedAt: now,
 		};
-	}, [cacheLoaded, sectionsLoading, cache, pieces, sections, latestPractice]);
+	}, [
+		cacheLoaded,
+		sectionsLoading,
+		cache,
+		pieces,
+		readyPieces,
+		sections,
+		latestPractice,
+	]);
 
 	const persisted = useRef<PieceScoreCache | null>(null);
 	useEffect(() => {
-		if (!uid || !fresh || persisted.current === fresh) return;
+		if (!uid || !synced || !fresh || persisted.current === fresh) return;
 		persisted.current = fresh;
 		writePieceScores(uid, fresh);
 		setCache(fresh);
-	}, [uid, fresh]);
+	}, [uid, synced, fresh]);
 
-	const active = fresh ?? cache;
+	const scores = useMemo(
+		() => ({ ...cache?.scores, ...fresh?.scores }),
+		[cache, fresh],
+	);
 	return {
-		scores: active?.scores ?? {},
-		ready: cacheLoaded && active !== null,
+		scores,
+		ready: cacheLoaded && (fresh ?? cache) !== null,
 	};
 }

@@ -7,10 +7,11 @@ import { DropdownField } from "@/components/ui/DropdownField";
 import { FormScaffold } from "@/components/ui/FormScaffold";
 import { FormTextField } from "@/components/ui/FormTextField";
 import { useAutoFocusOnMount } from "@/hooks/use-auto-focus-on-mount";
-import { useAddPiece, usePieces } from "@/hooks/use-pieces";
+import { useAddPiece, usePiecesByState } from "@/hooks/use-pieces";
 import { useUpNavigation } from "@/hooks/use-up-navigation";
 import { PIECE_STATES, type PieceState } from "@/models/piece";
 import { space } from "@/theme/tokens";
+import { UNSHELVED_PIECE_STATES } from "@/utils/list-filtering";
 import {
 	collectionSuggestions,
 	composerSuggestions,
@@ -21,7 +22,7 @@ export default function AddPieceScreen() {
 	const { t } = useTranslation();
 	const goBack = useUpNavigation("/(app)/(tabs)/piece");
 	const { addPiece } = useAddPiece();
-	const { pieces } = usePieces();
+	const { pieces } = usePiecesByState(UNSHELVED_PIECE_STATES);
 
 	const [title, setTitle] = useState("");
 	const [composer, setComposer] = useState("");

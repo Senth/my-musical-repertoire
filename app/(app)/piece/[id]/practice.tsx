@@ -40,7 +40,7 @@ import {
 	parseBpm,
 	useModeDrafts,
 } from "@/hooks/use-mode-drafts";
-import { useDeletePiece, usePieces, useUpdatePiece } from "@/hooks/use-pieces";
+import { useDeletePiece, usePiece, useUpdatePiece } from "@/hooks/use-pieces";
 import { usePracticeSave } from "@/hooks/use-practice-save";
 import {
 	useSavePractice,
@@ -123,7 +123,7 @@ export function PiecePracticeContent({
 	const router = useRouter();
 	const coach = useCoach();
 	const inCoach = coach.inCoach;
-	const { pieces, loading: piecesLoading } = usePieces();
+	const { piece, loading: pieceLoading } = usePiece(pieceId);
 	const { sections, loading: sectionsLoading } = useSections(pieceId);
 	const { savePractice } = useSavePractice();
 	const { saveSectionPractice } = useSaveSectionPractice();
@@ -133,8 +133,6 @@ export function PiecePracticeContent({
 	const { updatePiece } = useUpdatePiece();
 	const { updateSection } = useUpdateSection();
 	const standaloneSessionId = useRef(randomUUID());
-
-	const piece = pieces.find((p) => p.id === pieceId);
 
 	const lastLogScope = sectionIdProp
 		? { type: "section" as const, pieceId, sectionId: sectionIdProp }
@@ -695,7 +693,7 @@ export function PiecePracticeContent({
 		}
 	};
 
-	if (piecesLoading) {
+	if (pieceLoading) {
 		return <LoadingScreen />;
 	}
 

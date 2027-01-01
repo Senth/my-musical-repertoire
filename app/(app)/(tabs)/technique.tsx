@@ -637,6 +637,7 @@ export default function TechniquesScreen() {
 			</Snackbar>
 
 			{fabVisible &&
+				!filterOpen &&
 				(Platform.OS === "web" ? (
 					<Portal>
 						{fabOpen && (

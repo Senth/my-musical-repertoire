@@ -15,7 +15,7 @@ import {
 import { LoadingScreen } from "@/components/ui/CenteredScreen";
 import { ScreenContent } from "@/components/ui/ScreenContent";
 import { useAuth } from "@/contexts/AuthContext";
-import { usePieces } from "@/hooks/use-pieces";
+import { PRACTICED_PIECE_STATES, usePiecesByState } from "@/hooks/use-pieces";
 import { useAllSections } from "@/hooks/use-sections";
 import { useSessionPresets } from "@/hooks/use-session-presets";
 import {
@@ -60,16 +60,29 @@ export default function SessionSetupScreen() {
 	const presetId = params.presetId ?? SCRATCH_PRESET_ID;
 	const isCustom = presetId === SCRATCH_PRESET_ID;
 
-	const { pieces, loading: piecesLoading } = usePieces();
-	const { sections, loading: sectionsLoading } = useAllSections();
+	const { pieces, loading: piecesLoading } = usePiecesByState(
+		PRACTICED_PIECE_STATES,
+	);
+	const {
+		sections,
+		plannablePieces,
+		sectionsRead,
+		loading: sectionsLoading,
+	} = useAllSections(pieces, piecesLoading);
+	const [contentShown, setContentShown] = useState(false);
+	if (!sectionsLoading && !contentShown) setContentShown(true);
 	const { techniques, loading: techniquesLoading } = useTechniquesByState(
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
 	);
 	const { presets, scratch, loading: presetsLoading } = useSessionPresets();
+	const loading =
+		piecesLoading || !contentShown || techniquesLoading || presetsLoading;
 
 	const [starting, setStarting] = useState<boolean>(false);
 	// Screen state only — deciding fresh each session is the point.
-	const [optInAccepted, setOptInAccepted] = useState<boolean>(false);
+	const [acceptedOffer, setAcceptedOffer] = useState<MaintenanceOptIn | null>(
+		null,
+	);
 
 	const preset = useMemo(
 		() =>
@@ -88,21 +101,24 @@ export default function SessionSetupScreen() {
 	// offer shown below the preview; ticking it rebuilds the whole plan (the
 	// leftover minutes handed to learning/stabilizing have to be taken back).
 	const basePlan = useMemo(() => {
-		if (piecesLoading || techniquesLoading || sectionsLoading || presetsLoading)
-			return null;
-		return buildPlan(allocation, pieces, sections, techniques, undefined, {
-			presetId: isCustom ? null : presetId,
-			presetName,
-		});
+		if (loading) return null;
+		return buildPlan(
+			allocation,
+			plannablePieces,
+			sections,
+			techniques,
+			undefined,
+			{
+				presetId: isCustom ? null : presetId,
+				presetName,
+			},
+		);
 	}, [
 		allocation,
-		pieces,
+		plannablePieces,
 		sections,
 		techniques,
-		piecesLoading,
-		techniquesLoading,
-		sectionsLoading,
-		presetsLoading,
+		loading,
 		isCustom,
 		presetId,
 		presetName,
@@ -112,25 +128,36 @@ export default function SessionSetupScreen() {
 	// different one, so the tick never carries over.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: resets on re-plan
 	useEffect(() => {
-		setOptInAccepted(false);
+		setAcceptedOffer(null);
 	}, [allocation]);
 
 	const optIn = basePlan?.maintenanceOptIn ?? null;
+	const optInAccepted =
+		!!optIn &&
+		acceptedOffer?.pieceId === optIn.pieceId &&
+		acceptedOffer.extraMinutes === optIn.extraMinutes;
 
 	const plan = useMemo(() => {
 		if (!basePlan) return null;
 		if (!optInAccepted || !optIn) return basePlan;
-		return buildPlan(allocation, pieces, sections, techniques, undefined, {
-			forcedMaintenancePieceId: optIn.pieceId,
-			presetId: isCustom ? null : presetId,
-			presetName,
-		});
+		return buildPlan(
+			allocation,
+			plannablePieces,
+			sections,
+			techniques,
+			undefined,
+			{
+				forcedMaintenancePieceId: optIn.pieceId,
+				presetId: isCustom ? null : presetId,
+				presetName,
+			},
+		);
 	}, [
 		basePlan,
 		optInAccepted,
 		optIn,
 		allocation,
-		pieces,
+		plannablePieces,
 		sections,
 		techniques,
 		isCustom,
@@ -139,7 +166,7 @@ export default function SessionSetupScreen() {
 	]);
 
 	const handleStart = async () => {
-		if (!user || !plan) return;
+		if (!user || !plan?.blocks.length) return;
 		setStarting(true);
 		try {
 			const blockStates: BlockExecutionState[] = plan.blocks.map((_, idx) => ({
@@ -163,9 +190,6 @@ export default function SessionSetupScreen() {
 			setStarting(false);
 		}
 	};
-
-	const loading =
-		piecesLoading || sectionsLoading || techniquesLoading || presetsLoading;
 
 	return (
 		<View
@@ -201,7 +225,7 @@ export default function SessionSetupScreen() {
 									block={block}
 								/>
 							))
-						) : (
+						) : sectionsRead ? (
 							<Card mode="contained">
 								<Card.Content>
 									<Text variant="bodyMedium">
@@ -209,9 +233,9 @@ export default function SessionSetupScreen() {
 									</Text>
 								</Card.Content>
 							</Card>
-						)}
+						) : null}
 						{plan?.omitted
-							?.filter((o) => o.reason === "practiced-today")
+							?.filter((o) => sectionsRead && o.reason === "practiced-today")
 							.map((o) => (
 								<OmittedRow key={`omitted:${o.kind}`} slot={o} />
 							))}
@@ -222,7 +246,7 @@ export default function SessionSetupScreen() {
 						<OptInRow
 							optIn={optIn}
 							checked={optInAccepted}
-							onToggle={() => setOptInAccepted((v) => !v)}
+							onToggle={() => setAcceptedOffer(optInAccepted ? null : optIn)}
 						/>
 					) : null}
 
@@ -230,7 +254,7 @@ export default function SessionSetupScreen() {
 						mode="contained"
 						onPress={handleStart}
 						loading={starting}
-						disabled={starting || !plan || plan.blocks.length === 0}
+						disabled={starting || !plan?.blocks.length}
 					>
 						{t("screen.session.setup.start")}
 					</Button>

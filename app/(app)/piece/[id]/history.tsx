@@ -6,7 +6,7 @@ import { Chip, TouchableRipple } from "react-native-paper";
 import { HistoryScreen } from "@/components/history/HistoryScreen";
 import { ProgressHeader } from "@/components/progress/ProgressHeader";
 import { LoadingScreen, MessageScreen } from "@/components/ui/CenteredScreen";
-import { usePieces } from "@/hooks/use-pieces";
+import { usePiece } from "@/hooks/use-pieces";
 import { usePracticeHistory } from "@/hooks/use-practice-history";
 import { useUpNavigation } from "@/hooks/use-up-navigation";
 import { radius, space } from "@/theme/tokens";
@@ -30,8 +30,7 @@ export default function PieceHistoryScreen() {
 	const { t } = useTranslation();
 	const router = useRouter();
 	const goBack = useUpNavigation(`/piece/${id}`);
-	const { pieces, loading: piecesLoading } = usePieces();
-	const piece = pieces.find((candidate) => candidate.id === id);
+	const { piece, loading: pieceLoading } = usePiece(id);
 	const history = usePracticeHistory({ type: "piece", pieceId: id ?? "" });
 	const routeKey = JSON.stringify([id, sectionId]);
 	const [selection, setSelection] = useState<{
@@ -60,7 +59,7 @@ export default function PieceHistoryScreen() {
 			label: section.label,
 		})),
 	];
-	if (piecesLoading) return <LoadingScreen />;
+	if (pieceLoading) return <LoadingScreen />;
 	if (!piece)
 		return <MessageScreen message={t("screen.pieceDetail.pieceNotFound")} />;
 	return (

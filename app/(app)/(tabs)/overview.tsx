@@ -36,7 +36,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useFabStyleTabs } from "@/hooks/use-fab-style";
 import { useFabVisible } from "@/hooks/use-fab-visible";
 import { useInstallPrompt } from "@/hooks/use-install-prompt";
-import { usePieces } from "@/hooks/use-pieces";
+import {
+	PRACTICED_PIECE_STATES,
+	useHasAnyPiece,
+	useHasPracticedPiece,
+	usePiecesByState,
+} from "@/hooks/use-pieces";
 import { useAllSections } from "@/hooks/use-sections";
 import {
 	useSessionPresetActions,
@@ -88,12 +93,30 @@ export default function OverviewScreen() {
 	const theme = useTheme();
 	const router = useRouter();
 	const { user } = useAuth();
-	const { pieces, loading: piecesLoading } = usePieces();
+	const { pieces, loading: piecesLoading } = usePiecesByState(
+		PRACTICED_PIECE_STATES,
+	);
+	const noPracticedPieces = !piecesLoading && pieces.length === 0;
+	const hasAnyPiece = useHasAnyPiece(noPracticedPieces);
+	const onlyDormantPieces = noPracticedPieces && hasAnyPiece === true;
+	const maybeDormantPieces = noPracticedPieces && hasAnyPiece !== false;
+	const hasPracticedPiece = useHasPracticedPiece();
 	const { techniques, loading: techniquesLoading } = useTechniquesByState(
 		ACTIVE_AND_MAINTENANCE_TECHNIQUE_STATES,
 	);
 	const hasPracticedTechnique = useHasPracticedTechnique();
-	const { sections, loading: sectionsLoading } = useAllSections();
+	const {
+		sections,
+		plannablePieces,
+		sectionsRead,
+		loading: sectionsLoading,
+	} = useAllSections(pieces, piecesLoading);
+	const [contentShown, setContentShown] = useState(false);
+	const contentLoading =
+		piecesLoading ||
+		sectionsLoading ||
+		(noPracticedPieces && hasAnyPiece === undefined);
+	if (!contentLoading && !contentShown) setContentShown(true);
 	const tabBarHeight = useBottomTabBarHeight();
 	const fabStyle = useFabStyleTabs();
 	const fabVisible = useFabVisible();
@@ -149,8 +172,8 @@ export default function OverviewScreen() {
 
 	const now = useMemo(() => new Date(), []);
 	const pieceSuggestions = useMemo(
-		() => suggestPieces(pieces, sections, now),
-		[pieces, sections, now],
+		() => suggestPieces(plannablePieces, sections, now),
+		[plannablePieces, sections, now],
 	);
 	const techniqueSuggestions = useMemo(
 		() => suggestTechniques(techniques, now),
@@ -163,16 +186,15 @@ export default function OverviewScreen() {
 		hasActiveSession: activeSession !== null,
 		// Completed sessions are not recorded anywhere, so "has got value out of
 		// the app" is read off the repertoire's own practice timestamps.
-		hasPracticed:
-			pieces.some((p) => p.lastPracticed != null) ||
-			hasPracticedTechnique === true,
+		hasPracticed: hasPracticedPiece === true || hasPracticedTechnique === true,
 		dismissed: installDismissed,
 	});
 
 	if (
 		piecesLoading ||
 		techniquesLoading ||
-		sectionsLoading ||
+		(contentLoading && !contentShown) ||
+		hasPracticedPiece === undefined ||
 		hasPracticedTechnique === undefined
 	) {
 		return <LoadingScreen />;
@@ -206,17 +228,19 @@ export default function OverviewScreen() {
 
 				<Text variant="titleMedium">{t("screen.overview.practiceToday")}</Text>
 
-				{pieceSuggestions.emptyStateKey && (
-					<Text
-						variant="bodyLarge"
-						style={{
-							color: theme.colors.onSurfaceVariant,
-							textAlign: "center",
-						}}
-					>
-						{t(pieceSuggestions.emptyStateKey as Parameters<typeof t>[0])}
-					</Text>
-				)}
+				{pieceSuggestions.emptyStateKey &&
+					!maybeDormantPieces &&
+					sectionsRead && (
+						<Text
+							variant="bodyLarge"
+							style={{
+								color: theme.colors.onSurfaceVariant,
+								textAlign: "center",
+							}}
+						>
+							{t(pieceSuggestions.emptyStateKey as Parameters<typeof t>[0])}
+						</Text>
+					)}
 
 				{pieceSuggestions.suggestions.map((s) => {
 					const isSpan = s.sections.length > 1;
@@ -354,7 +378,7 @@ export default function OverviewScreen() {
 					);
 				})}
 
-				{pieces.length > 0 && (
+				{(pieces.length > 0 || onlyDormantPieces) && (
 					<Button
 						mode="text"
 						onPress={() => router.push("/(app)/(tabs)/piece")}

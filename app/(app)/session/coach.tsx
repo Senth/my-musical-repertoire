@@ -28,7 +28,7 @@ import {
 } from "@/contexts/CoachContext";
 import { useActiveSession } from "@/hooks/use-active-session";
 import { useCoachExitGuard } from "@/hooks/use-coach-exit-guard";
-import { usePieces, useUpdatePiece } from "@/hooks/use-pieces";
+import { usePiece, useUpdatePiece } from "@/hooks/use-pieces";
 import { useChangeSectionState } from "@/hooks/use-section-state";
 import { useSessionPause } from "@/hooks/use-session-pause";
 import { useWakeLock } from "@/hooks/use-wake-lock";
@@ -56,7 +56,6 @@ export default function CoachScreen() {
 	const { t } = useTranslation();
 	const router = useRouter();
 	const { user } = useAuth();
-	const { pieces } = usePieces();
 	const { updatePiece } = useUpdatePiece();
 	const { changeSectionState, dismissStateOffer } = useChangeSectionState();
 	const { session, setSession, loaded } = useActiveSession(user);
@@ -119,6 +118,7 @@ export default function CoachScreen() {
 		if (!session) return null;
 		return session.plan.blocks[session.currentBlockIndex] ?? null;
 	}, [session]);
+	const { piece } = usePiece(currentBlock?.pieceId);
 
 	const currentBlockState: BlockExecutionState | null = useMemo(() => {
 		if (!session) return null;
@@ -212,7 +212,6 @@ export default function CoachScreen() {
 			currentBlock.kind === "repertoire-maintenance" &&
 			currentBlock.pieceId
 		) {
-			const piece = pieces.find((p) => p.id === currentBlock.pieceId);
 			if (piece && piece.durationSeconds == null) {
 				setDurationPrompt({
 					pieceId: currentBlock.pieceId,
@@ -223,7 +222,7 @@ export default function CoachScreen() {
 			}
 		}
 		await advance("completed");
-	}, [session, currentBlock, advance, pieces]);
+	}, [session, currentBlock, advance, piece]);
 
 	const handleSaveAndNext = useCallback(async () => {
 		if (!session || !currentBlock) return;

@@ -1,16 +1,18 @@
 import { useLocalSearchParams } from "expo-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { View } from "react-native";
 import { Button, Switch, Text, TextInput, useTheme } from "react-native-paper";
 import { HistoryAutocompleteInput } from "@/components/piece/HistoryAutocompleteInput";
+import { LoadingScreen, MessageScreen } from "@/components/ui/CenteredScreen";
 import { DropdownField } from "@/components/ui/DropdownField";
 import { FormScaffold } from "@/components/ui/FormScaffold";
 import { FormTextField } from "@/components/ui/FormTextField";
-import { usePieces, useUpdatePiece } from "@/hooks/use-pieces";
+import { usePiece, usePiecesByState, useUpdatePiece } from "@/hooks/use-pieces";
 import { useUpNavigation } from "@/hooks/use-up-navigation";
 import { PIECE_STATES, type PieceState } from "@/models/piece";
 import { space } from "@/theme/tokens";
+import { UNSHELVED_PIECE_STATES } from "@/utils/list-filtering";
 import {
 	collectionSuggestions,
 	composerSuggestions,
@@ -22,10 +24,9 @@ export default function EditPieceScreen() {
 	const theme = useTheme();
 	const { id } = useLocalSearchParams<{ id: string }>();
 	const goBack = useUpNavigation(`/piece/${id}`);
-	const { pieces } = usePieces();
+	const { pieces } = usePiecesByState(UNSHELVED_PIECE_STATES);
+	const { piece, loading: pieceLoading } = usePiece(id);
 	const { updatePiece } = useUpdatePiece();
-
-	const piece = pieces.find((p) => p.id === id);
 
 	const [title, setTitle] = useState(piece?.title ?? "");
 	const [composer, setComposer] = useState(piece?.composer ?? "");
@@ -54,7 +55,7 @@ export default function EditPieceScreen() {
 	const [composerError, setComposerError] = useState<string | null>(null);
 	const [bpmError, setBpmError] = useState<string | null>(null);
 	const [durationError, setDurationError] = useState<string | null>(null);
-	const hasSeeded = useRef(false);
+	const [seededId, setSeededId] = useState<string>();
 
 	const validateTitle = (): string | null => {
 		const err = !title.trim()
@@ -82,7 +83,7 @@ export default function EditPieceScreen() {
 
 	// Seed form once the piece loads from Firestore (avoids resetting user edits on re-renders)
 	useEffect(() => {
-		if (piece && !hasSeeded.current) {
+		if (piece && seededId !== id) {
 			setTitle(piece.title);
 			setComposer(piece.composer);
 			setCollectionName(piece.collectionName ?? "");
@@ -96,9 +97,9 @@ export default function EditPieceScreen() {
 			setDifficulty(piece.difficulty?.toString() ?? null);
 			setNotes(piece.notes ?? "");
 			setAllSectionsAdded(piece.allSectionsAdded ?? false);
-			hasSeeded.current = true;
+			setSeededId(id);
 		}
-	}, [piece]);
+	}, [piece, seededId, id]);
 
 	const stateOptions = PIECE_STATES.map((s) => ({
 		value: s,
@@ -276,6 +277,14 @@ export default function EditPieceScreen() {
 			</Button>
 		</View>
 	);
+
+	if (seededId !== id) {
+		return pieceLoading || piece ? (
+			<LoadingScreen />
+		) : (
+			<MessageScreen message={t("screen.pieceDetail.pieceNotFound")} />
+		);
+	}
 
 	return (
 		<FormScaffold

@@ -3,11 +3,14 @@ import {
 	collection,
 	type DocumentReference,
 	doc,
+	documentId,
 	getDocs,
+	limit,
 	onSnapshot,
 	query,
 	type Timestamp,
 	updateDoc,
+	where,
 	writeBatch,
 } from "firebase/firestore";
 import { useEffect, useState } from "react";
@@ -66,33 +69,146 @@ export function fromFirestore(
 	};
 }
 
-export function usePieces() {
+export const PRACTICED_PIECE_STATES = [
+	"learning",
+	"stabilizing",
+	"maintenance",
+	"performance",
+] as const;
+
+const NO_PIECES: Piece[] = [];
+
+export function usePiece(id: string | null | undefined): {
+	piece: Piece | undefined;
+	loading: boolean;
+} {
 	const { user } = useAuth();
-	const [pieces, setPieces] = useState<Piece[]>([]);
-	const [loading, setLoading] = useState(true);
+	const uid = user?.uid;
+	const [snapshot, setSnapshot] = useState<{
+		uid: string;
+		id: string;
+		piece: Piece | undefined;
+	}>();
 
 	useEffect(() => {
-		if (!user) {
-			setPieces([]);
-			setLoading(false);
+		setSnapshot(undefined);
+		if (!uid || !id) return;
+
+		return onSnapshot(doc(db, "users", uid, "pieces", id), (snapshot) => {
+			setSnapshot({
+				uid,
+				id,
+				piece: snapshot.exists()
+					? fromFirestore(snapshot.id, snapshot.data() as FirestorePiece, uid)
+					: undefined,
+			});
+		});
+	}, [id, uid]);
+
+	const current =
+		snapshot?.uid === uid && snapshot?.id === id ? snapshot : undefined;
+
+	return {
+		piece: current?.piece,
+		loading: Boolean(uid && id && !current),
+	};
+}
+
+function usePiecesBy(
+	field: "state" | "id",
+	values: readonly string[],
+): {
+	pieces: Piece[];
+	loading: boolean;
+} {
+	const { user } = useAuth();
+	const uid = user?.uid;
+	const [snapshot, setSnapshot] = useState<{
+		uid: string;
+		valueKey: string;
+		pieces: Piece[];
+	}>();
+	const valueKey = [...new Set(values)].sort().join(",");
+
+	useEffect(() => {
+		if (!uid || !valueKey) {
+			setSnapshot(undefined);
 			return;
 		}
 
-		const piecesRef = collection(db, "users", user.uid, "pieces");
-		const q = query(piecesRef);
-
-		const unsubscribe = onSnapshot(q, (snapshot) => {
-			const result = snapshot.docs.map((doc) =>
-				fromFirestore(doc.id, doc.data() as FirestorePiece, user.uid),
+		const ref = collection(db, "users", uid, "pieces");
+		const q = query(
+			ref,
+			where(field === "id" ? documentId() : field, "in", valueKey.split(",")),
+		);
+		return onSnapshot(q, (snapshot) => {
+			const pieces = snapshot.docs.map((d) =>
+				fromFirestore(d.id, d.data() as FirestorePiece, uid),
 			);
-			setPieces(result);
-			setLoading(false);
+			setSnapshot({ uid, valueKey, pieces });
 		});
+	}, [field, uid, valueKey]);
 
-		return unsubscribe;
-	}, [user]);
+	return {
+		pieces:
+			uid && valueKey && snapshot?.uid === uid ? snapshot.pieces : NO_PIECES,
+		loading: Boolean(
+			uid &&
+				valueKey &&
+				(snapshot?.uid !== uid || snapshot?.valueKey !== valueKey),
+		),
+	};
+}
 
-	return { pieces, loading };
+export function usePiecesByState(states: readonly PieceState[]) {
+	return usePiecesBy("state", states);
+}
+
+export function usePiecesById(ids: readonly string[]) {
+	return usePiecesBy("id", [...new Set(ids)].slice(0, 30));
+}
+
+export function useHasAnyPiece(enabled: boolean): boolean | null | undefined {
+	const { user } = useAuth();
+	const uid = user?.uid;
+	const [hasAny, setHasAny] = useState<boolean | null>();
+
+	useEffect(() => {
+		setHasAny(undefined);
+		if (!enabled || !uid) return;
+
+		const ref = collection(db, "users", uid, "pieces");
+		return onSnapshot(
+			query(ref, limit(1)),
+			(snapshot) => setHasAny(snapshot.size > 0),
+			() => setHasAny(null),
+		);
+	}, [enabled, uid]);
+
+	return hasAny;
+}
+
+export function useHasPracticedPiece(): boolean | null | undefined {
+	const { user } = useAuth();
+	const uid = user?.uid;
+	const [hasPracticed, setHasPracticed] = useState<boolean | null>();
+
+	useEffect(() => {
+		setHasPracticed(undefined);
+		if (!uid) {
+			setHasPracticed(false);
+			return;
+		}
+
+		const ref = collection(db, "users", uid, "pieces");
+		return onSnapshot(
+			query(ref, where("lastPracticed", "!=", null), limit(1)),
+			(snapshot) => setHasPracticed(snapshot.size > 0),
+			() => setHasPracticed(null),
+		);
+	}, [uid]);
+
+	return hasPracticed;
 }
 
 export function useAddPiece() {
