@@ -73,7 +73,7 @@
 		"@types/jest": "~30",
 		"@types/node": "^26.3.0",
 		"@types/react": "~19.3.0",
-		"fallow": "^3.0.0",
+		"fallow": "^4.0.0",
 		"firebase-admin": "^14.2.0",
 		"firebase-tools": "^15.28.1",
 		"jest": "~30.5.2",
