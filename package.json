@@ -75,7 +75,7 @@
 		"@types/react": "~19.3.0",
 		"fallow": "^3.0.0",
 		"firebase-admin": "^14.2.0",
-		"firebase-tools": "^15.28.1",
+		"firebase-tools": "^16.0.0",
 		"jest": "~30.5.2",
 		"jest-expo": "~58.0.12",
 		"test-renderer": "1.3",
