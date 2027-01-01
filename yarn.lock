@@ -3633,9 +3633,9 @@
     "@types/react" "*"
 
 "@types/react@*", "@types/react@~19.3.0":
-  version "19.3.3"
-  resolved "https://registry.yarnpkg.com/@types/react/-/react-19.3.3.tgz#eba04bdeb1862d66507c2b49ee23ab71d554cb04"
-  integrity sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==
+  version "19.3.4"
+  resolved "https://registry.yarnpkg.com/@types/react/-/react-19.3.4.tgz#882a2b342cabbe05d451dad63be6d55bce579c2f"
+  integrity sha512-T+yZThgNTZ3fbdj82vUZZMO8JtHd6YiHXHhd65LkIyi8wrWmc3rMXgQsFM0M7AqNqkr+A0Yvvg9+Do6MlK5GbA==
   dependencies:
     csstype "^3.2.2"
 
@@ -9631,9 +9631,9 @@ react-native-drawer-layout@^4.2.12:
     use-latest-callback "^0.2.4"
 
 react-native-gesture-handler@~3.5.0:
-  version "3.5.1"
-  resolved "https://registry.yarnpkg.com/react-native-gesture-handler/-/react-native-gesture-handler-3.5.1.tgz#45644672176b31b2c6fd2ed2de4ecd80cce0dd97"
-  integrity sha512-2zkQx6LSoYX8Bvw/TM+E5VoCjrH6i7xaaZoK8lASinZy57JbGFf6UYNjwt/57crefvGoqwX5oXIZiHeZ4QlAqg==
+  version "3.5.2"
+  resolved "https://registry.yarnpkg.com/react-native-gesture-handler/-/react-native-gesture-handler-3.5.2.tgz#09cbd8a863acaba9a5b22744af235a1abaf5e042"
+  integrity sha512-+mwEQdtan708O+5ohbcqfy1oUM4QbVRbbD2nuXovqHJ2hA+9Dasxd/zX2Vhi2g/Bk4Bny3zpq1PqOcUxSIijSg==
   dependencies:
     "@types/react-test-renderer" "^19.1.0"
     invariant "^2.2.4"
@@ -9695,10 +9695,10 @@ react-native-web@^0.21.4:
     postcss-value-parser "^4.2.0"
     styleq "^0.1.3"
 
-react-native-worklets@0.14.1:
-  version "0.14.1"
-  resolved "https://registry.yarnpkg.com/react-native-worklets/-/react-native-worklets-0.14.1.tgz#d40573fe94cf84fd94de26591657c700a14a27a0"
-  integrity sha512-LWztB2nT5xjtQHRx9Kt1zNeqIf4NOcAAqn8PoAmMDdd3ynYS/r12PWUWtufA86F4hYCAru9FhpMYUslGqbUDCg==
+react-native-worklets@0.14.3:
+  version "0.14.3"
+  resolved "https://registry.yarnpkg.com/react-native-worklets/-/react-native-worklets-0.14.3.tgz#0a8a26c766bd1d907e98cfa9f89f70374d79bdb0"
+  integrity sha512-FrjmJlINHRkgJa9sDi3mm1tgEwTAbtQRdXdsBlZwtiDd4IQ97pB73oU9vFvUYXAGi1LP6wzhzjouneYejjRVDg==
   dependencies:
     "@babel/generator" "^7.27.1"
     "@babel/plugin-transform-arrow-functions" "^7.27.1"
@@ -9712,7 +9712,6 @@ react-native-worklets@0.14.1:
     "@babel/preset-typescript" "^7.28.5"
     "@babel/traverse" "^7.27.1"
     "@babel/types" "^7.27.1"
-    "@jridgewell/remapping" "^2.3.5"
     "@jridgewell/sourcemap-codec" "^1.5.5"
     "@jridgewell/trace-mapping" "^0.3.31"
     convert-source-map "^2.0.0"
@@ -10734,9 +10733,9 @@ test-exclude@^7.0.1:
     minimatch "^10.2.2"
 
 test-renderer@1.3:
-  version "1.3.3"
-  resolved "https://registry.yarnpkg.com/test-renderer/-/test-renderer-1.3.3.tgz#fab65b24f61041836354a0ba12dac4c6d28bca0e"
-  integrity sha512-iQeneUQbkrebpBvJotJMhPKYuRyxyTm1m5iMPSfeimlNgiS3rG4F3xRKSHyXmcw7BjNjGMZmB8SY5V3bnw00pw==
+  version "1.3.4"
+  resolved "https://registry.yarnpkg.com/test-renderer/-/test-renderer-1.3.4.tgz#a488594f7e62a3916d0cd033bd9609015e3139ff"
+  integrity sha512-qUBJBgDZE/BjppGju52qBHZwuhPtjrz7zWYAb7r3I67rQPg7mjBOi3ZKbLGD1W+ih2rjNZ6rmg0UbXeUDpTphQ==
   dependencies:
     "@types/react-reconciler" "~0.34.1"
     react-reconciler "~0.34.0"
