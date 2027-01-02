@@ -18,6 +18,7 @@ My Musical Repertoire helps you decide what you should practice on next so that 
 - Node.js 20+
 - Yarn (`npm install -g yarn`)
 - Firebase CLI (`npm install -g firebase-tools`)
+- Java 25+ for the Firebase emulators
 
 ### Setup
 

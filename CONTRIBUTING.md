@@ -26,7 +26,7 @@ cp .env.example .env
 yarn web
 ```
 
-5. (Optional) Run with Firebase emulators:
+5. (Optional) Run with Firebase emulators (needs Java 25+):
 ```bash
 scripts/dev-stack.sh up
 ```
